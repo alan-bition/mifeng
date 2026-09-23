@@ -11,6 +11,7 @@
     "typecheck": "tsc -p Backend/tsconfig.json --noEmit && tsc -p Frontend/tsconfig.json --noEmit",
     "db:generate": "prisma generate --schema Backend/prisma/schema.prisma",
     "db:migrate": "tsx scripts/database.ts migrate",
+    "db:migrate:production": "prisma migrate deploy --schema Backend/prisma/schema.prisma",
     "db:seed": "tsx Backend/prisma/seed.ts",
     "docs:api": "tsx scripts/openapi.ts",
     "test": "node scripts/test-backend.mjs",

@@ -1,0 +1,6 @@
+bttlove.cn {
+  encode gzip
+
+  reverse_proxy /api/* api:4318
+  reverse_proxy /health api:4318
+}

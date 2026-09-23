@@ -51,6 +51,8 @@ model Member {
   relationTag String @default("")
   status String @default("active")
   subscribed Boolean @default(false)
+  subscriptionGrantedAt DateTime? @db.Timestamptz(3)
+  subscriptionConsumedAt DateTime? @db.Timestamptz(3)
   sendOutcome String @default("sent")
   joinedAt DateTime @default(now()) @db.Timestamptz(3)
   @@unique([familyId,userId])

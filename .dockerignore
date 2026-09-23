@@ -1,0 +1,13 @@
+node_modules
+dist
+docs
+design-system
+*.md
+*.html
+.env
+.env.*
+!.env.example
+Frontend/**/*.js
+Frontend/.git
+.git
+.DS_Store

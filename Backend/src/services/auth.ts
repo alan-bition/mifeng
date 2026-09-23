@@ -20,7 +20,9 @@ export async function login(
   });
   const user = await db.user.upsert({
     where: { openid: identity.openid },
-    update: { nickname: identity.nickname },
+    // WeChat's code exchange does not provide a stable profile nickname. Keep
+    // the user's chosen display name after the first login.
+    update: {},
     create: {
       openid: identity.openid,
       nickname: identity.nickname,

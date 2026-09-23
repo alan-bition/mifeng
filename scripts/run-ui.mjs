@@ -24,7 +24,7 @@ try {
     server.stdout.on("data", (b) => process.stdout.write(b));
     await fs.writeFile(
       "Frontend/services/config.ts",
-      'export const API_BASE = "http://127.0.0.1:4319/api";\n',
+      'export const API_BASE = "http://127.0.0.1:4319/api";\nexport const WECHAT_MODE = "local";\nexport const WECHAT_SUBSCRIBE_TEMPLATE_ID = "";\nexport const LEGAL_OPERATOR_NAME = "【本地测试运营主体】";\nexport const LEGAL_OPERATOR_CONTACT = "【本地测试联系方式】";\nexport const LEGAL_DATA_RETENTION = "【本地测试保存期限】";\n',
     );
     r = spawnSync("node", ["scripts/build-frontend.mjs"], { stdio: "inherit" });
     for (let i = 0; i < 30; i++) {

@@ -1,12 +1,12 @@
 {
-  "description": "蜜蜂智囊团本地开发",
+  "description": "蜜蜂智囊团",
   "compileType": "miniprogram",
   "libVersion": "3.8.12",
   "appid": "wx9e907590e4524ffa",
   "projectname": "蜜蜂智囊团",
   "miniprogramRoot": "./",
   "setting": {
-    "urlCheck": false,
+    "urlCheck": true,
     "es6": true,
     "enhance": true,
     "postcss": true,

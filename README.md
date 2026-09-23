@@ -28,3 +28,17 @@ npm run check       # 类型、源码边界和格式检查
 ```
 
 数据库端口：开发库 `54329`，测试库 `54330`。实际密钥和本地环境文件不会提交到仓库。
+
+## Ubuntu 24.04 云端候选版
+
+生产候选版使用 Docker Compose 管理 PostgreSQL、API 和 Caddy HTTPS。服务器上仅创建 `.env.production`，不要把真实密钥写入仓库：
+
+```bash
+cp .env.production.example .env.production
+# 填写数据库密码、SESSION_SECRET、微信 AppSecret 和订阅模板 ID
+docker compose --env-file .env.production -f compose.production.yaml build
+docker compose --env-file .env.production -f compose.production.yaml up -d
+curl -fsS https://bttlove.cn/health
+```
+
+DNS 应将 `bttlove.cn` 指向服务器公网 IP，Caddy 会自动申请 HTTPS 证书。微信后台需要将 `https://bttlove.cn` 配置为 request 合法域名；上传小程序前，在 `Frontend/services/config.ts` 填入微信订阅消息模板 ID、运营主体、联系方式和数据保存期限，并执行 `npm run build` 生成微信开发者工具所需文件。真实 AppSecret、数据库密码和会话密钥只在服务器 `.env.production` 中填写。

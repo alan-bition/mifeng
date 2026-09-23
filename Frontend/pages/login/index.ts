@@ -1,6 +1,6 @@
 import { state } from "../../services/session";
 import { request } from "../../services/api";
-import { localAuthorization } from "../../services/wechat";
+import { authorization, WECHAT_MODE } from "../../services/wechat";
 import { style, errorText, go } from "../../utils/page";
 import type { Family } from "../../typings/api";
 Page({
@@ -8,6 +8,7 @@ Page({
     agreed: false,
     busy: false,
     error: "",
+    production: WECHAT_MODE === "production",
     uiStyle: style(),
     large: wx.getAppBaseInfo().fontSizeSetting >= 25,
   },
@@ -51,7 +52,7 @@ Page({
   privacy() {
     go("/pages/legal/index?type=privacy");
   },
-  async login() {
+  async login(e?: WechatMiniprogram.ButtonGetPhoneNumber) {
     if (!this.data.agreed) {
       this.setData({ error: "请先阅读并同意用户协议和隐私政策" });
       return;
@@ -59,12 +60,12 @@ Page({
     if (this.data.busy) return;
     this.setData({ busy: true, error: "" });
     try {
-      const authorization = await localAuthorization();
+      const authorizationPayload = await authorization(e?.detail?.code);
       const r = await request<{
         isNewUser: boolean;
         token: string;
         user: { id: string; nickname: string };
-      }>("/auth/login", "POST", authorization);
+      }>("/auth/login", "POST", authorizationPayload);
       state.login(r.token, r.user);
       if (state.invite) {
         wx.redirectTo({ url: "/pages/invite/index" });

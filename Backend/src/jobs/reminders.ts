@@ -77,7 +77,10 @@ export async function runReminders(clock: Clock, wechat: WechatAdapter) {
           where: { roundId_memberId: { roundId: round.id, memberId } },
         });
         if (log.status !== "timeout") return;
-        const member = await tx.member.findUnique({ where: { id: memberId } });
+        const member = await tx.member.findUnique({
+          where: { id: memberId },
+          include: { user: true },
+        });
         const family = await tx.family.findUniqueOrThrow({
           where: { id: candidate.item.familyId },
         });
@@ -95,7 +98,12 @@ export async function runReminders(clock: Clock, wechat: WechatAdapter) {
         let status = "failed";
         try {
           status = await Promise.race([
-            wechat.send(memberId, member.sendOutcome),
+            wechat.send(memberId, member.sendOutcome, {
+              openid: member.user.openid,
+              itemName: candidate.item.name,
+              reminderTime: `${date} ${candidate.time}`,
+              status: "请及时核对",
+            }),
             new Promise<"timeout">((resolve) => {
               const timer = setTimeout(() => resolve("timeout"), 3000);
               timer.unref();
@@ -105,6 +113,13 @@ export async function runReminders(clock: Clock, wechat: WechatAdapter) {
           status = "failed";
         }
         await tx.delivery.update({ where: { id: log.id }, data: { status } });
+        await tx.member.update({
+          where: { id: memberId },
+          data: {
+            subscribed: false,
+            subscriptionConsumedAt: clock.now(),
+          },
+        });
       });
     }
     await db.reminderRound.update({

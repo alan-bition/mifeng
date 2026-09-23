@@ -5,13 +5,19 @@ import { routes } from "./routes";
 import { BusinessError } from "./lib/errors";
 import { clock, type Clock } from "./lib/clock";
 import { adapter, type WechatAdapter } from "./wechat/adapter";
+import { db } from "./services/database";
 export function createApp(c: Clock = clock, w: WechatAdapter = adapter()) {
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "32kb" }));
-  app.get("/health", (_req, res) =>
-    res.json({ ok: true, mode: process.env.WECHAT_MODE }),
-  );
+  app.get("/health", async (_req, res) => {
+    try {
+      await db.$queryRaw`SELECT 1`;
+      res.json({ ok: true, mode: process.env.WECHAT_MODE });
+    } catch {
+      res.status(503).json({ ok: false, mode: process.env.WECHAT_MODE });
+    }
+  });
   app.use("/api", routes(c, w));
   app.use((_req, res) =>
     res.status(404).json({ code: "NOT_FOUND", message: "接口不存在" }),

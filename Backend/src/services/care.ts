@@ -723,7 +723,11 @@ export class CareService {
       const { member } = await access(tx, u, f, true);
       await tx.member.update({
         where: { id: member.id },
-        data: { subscribed },
+        data: {
+          subscribed,
+          subscriptionGrantedAt: subscribed ? this.clock.now() : undefined,
+          subscriptionConsumedAt: subscribed ? null : this.clock.now(),
+        },
       });
       return { ok: true };
     });
