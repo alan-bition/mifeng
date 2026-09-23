@@ -22,7 +22,9 @@ Frontend/.git/
 /docs/reports/
 
 # Product and design documents kept outside the code repository
-/README.md
-/*.md
+/PROJECT_PRD.md
+/DESIGN.md
+/DEVELOPMENT.md
+/design-qa.md
 /ui-mockups.html
 /*.png
