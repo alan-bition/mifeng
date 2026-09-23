@@ -1,0 +1,4 @@
+{
+  "desc": "家庭私密照护数据不参与搜索",
+  "rules": [{ "action": "disallow", "page": "*" }]
+}

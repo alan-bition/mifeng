@@ -1,0 +1,39 @@
+{
+  "source": "@tabler/icons@3.47.0",
+  "license": "MIT",
+  "conversion": "Official outline paths rasterized at 3x for WeChat image/native tabBar compatibility; source SVG retained in docs/design/preview/assets/tabler.",
+  "icons": [
+    "baby-bottle",
+    "heart-handshake",
+    "diaper",
+    "moon-stars",
+    "thermometer",
+    "pill",
+    "bath",
+    "dots",
+    "notebook",
+    "chevron-right",
+    "arrows-exchange",
+    "calendar",
+    "home",
+    "chart-bar",
+    "user-circle"
+  ],
+  "variants": [
+    "check-white",
+    "clock-amber",
+    "circle-check-muted",
+    "chevron-down-muted",
+    "baby-bottle-white",
+    "arrow-right-white",
+    "info-circle-muted",
+    "alert-circle-danger",
+    "calendar-muted",
+    "chevron-right-muted"
+  ],
+  "brand": {
+    "source": "用户提供 小程序头像.png",
+    "use": "登录与品牌展示",
+    "modified": false
+  }
+}

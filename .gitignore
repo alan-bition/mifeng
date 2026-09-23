@@ -1,0 +1,28 @@
+# Dependencies and generated output
+node_modules/
+dist/
+Frontend/**/*.js
+!Frontend/project.config.json
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Local/editor/system files
+.DS_Store
+*.log
+*.tmp
+*.swp
+Frontend/.git/
+
+# Generated reports and design artifacts
+/docs/
+/design-system/
+/docs/reports/
+
+# Product and design documents kept outside the code repository
+/README.md
+/*.md
+/ui-mockups.html
+/*.png

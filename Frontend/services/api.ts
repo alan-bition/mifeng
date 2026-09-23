@@ -1,0 +1,93 @@
+import { state } from "./session";
+import { API_BASE } from "./config";
+export const BASE_URL = API_BASE;
+export class ApiError extends Error {
+  constructor(
+    public code: string,
+    message: string,
+    public details: Record<string, string[]> = {},
+  ) {
+    super(message);
+  }
+}
+export function request<T>(
+  path: string,
+  method: "GET" | "POST" | "PUT" | "DELETE" = "GET",
+  data?: unknown,
+): Promise<T> {
+  const epoch = state.epoch;
+  return new Promise((resolve, reject) => {
+    let task: WechatMiniprogram.RequestTask | undefined;
+    task = wx.request({
+      url: BASE_URL + path,
+      method,
+      data: data as WechatMiniprogram.IAnyObject,
+      header: { Authorization: `Bearer ${state.token}` },
+      timeout: 10000,
+      success: (r) => {
+        if (epoch !== state.epoch) {
+          reject(new ApiError("STALE", "家庭已切换"));
+          return;
+        }
+        if (r.statusCode >= 200 && r.statusCode < 300) {
+          resolve(r.data as T);
+          return;
+        }
+        const e = r.data as {
+          code?: string;
+          message?: string;
+          details?: Record<string, string[]>;
+        };
+        if (r.statusCode === 401) {
+          state.expire();
+          if (
+            !getCurrentPages()[getCurrentPages().length - 1]?.route.includes(
+              "login",
+            )
+          )
+            wx.navigateTo({ url: "/pages/login/index" });
+        }
+        reject(
+          new ApiError(
+            e.code ?? "SERVER_ERROR",
+            e.message ?? "服务暂时不可用，请重试",
+            e.details,
+          ),
+        );
+      },
+      fail: () =>
+        reject(
+          new ApiError(
+            epoch !== state.epoch ? "STALE" : "NETWORK",
+            "网络连接中断，输入已保留，请重试",
+          ),
+        ),
+      complete: () => {
+        if (task) state.untrack(task);
+      },
+    });
+    state.track(task);
+  });
+}
+export function familyRequest<T>(
+  path: string,
+  method: "GET" | "POST" | "PUT" | "DELETE" = "GET",
+  data?: unknown,
+) {
+  if (!state.family)
+    return Promise.reject(new ApiError("FAM_CONTEXT", "请先选择照护家庭"));
+  return request<T>(`/families/${state.family.id}${path}`, method, data).catch(
+    (e: unknown) => {
+      if (e instanceof ApiError && e.code === "FAM_ACCESS") {
+        state.select(null);
+        wx.reLaunch({ url: "/pages/mine/family/index" });
+      }
+      throw e;
+    },
+  );
+}
+export const intentId = () =>
+  "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    return (c === "x" ? r : (r & 3) | 8).toString(16);
+  });

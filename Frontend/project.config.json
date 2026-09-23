@@ -1,0 +1,18 @@
+{
+  "description": "蜜蜂智囊团本地开发",
+  "compileType": "miniprogram",
+  "libVersion": "3.8.12",
+  "appid": "wx9e907590e4524ffa",
+  "projectname": "蜜蜂智囊团",
+  "miniprogramRoot": "./",
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true
+  },
+  "condition": {},
+  "simulatorPluginLibVersion": {},
+  "isGameTourist": false
+}

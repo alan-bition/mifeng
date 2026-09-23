@@ -1,0 +1,59 @@
+{
+  "pages": [
+    "pages/login/index",
+    "pages/home/index",
+    "pages/records/index",
+    "pages/stats/index",
+    "pages/mine/index",
+    "pages/setup/index",
+    "pages/record-form/index",
+    "pages/record-detail/index",
+    "pages/invite/index",
+    "pages/legal/index",
+    "pages/mine/family/index",
+    "pages/mine/reminders/index",
+    "pages/mine/baby/index",
+    "pages/mine/preferences/index"
+  ],
+  "window": {
+    "navigationBarTitleText": "蜜蜂智囊团",
+    "navigationBarBackgroundColor": "#F6F7F5",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#F6F7F5"
+  },
+  "tabBar": {
+    "color": "#5F6F64",
+    "selectedColor": "#2E6849",
+    "backgroundColor": "#FFFFFF",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/home/index",
+        "text": "首页",
+        "iconPath": "assets/tabs/home.png",
+        "selectedIconPath": "assets/tabs/home-selected.png"
+      },
+      {
+        "pagePath": "pages/records/index",
+        "text": "记录",
+        "iconPath": "assets/tabs/notebook.png",
+        "selectedIconPath": "assets/tabs/notebook-selected.png"
+      },
+      {
+        "pagePath": "pages/stats/index",
+        "text": "统计",
+        "iconPath": "assets/tabs/chart-bar.png",
+        "selectedIconPath": "assets/tabs/chart-bar-selected.png"
+      },
+      {
+        "pagePath": "pages/mine/index",
+        "text": "我的",
+        "iconPath": "assets/tabs/user-circle.png",
+        "selectedIconPath": "assets/tabs/user-circle-selected.png"
+      }
+    ]
+  },
+  "sitemapLocation": "sitemap.json",
+  "lazyCodeLoading": "requiredComponents",
+  "__usePrivacyCheck__": true
+}

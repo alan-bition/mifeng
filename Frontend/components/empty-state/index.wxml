@@ -1,0 +1,1 @@
+<view class="empty"><image src="/assets/icons/notebook.png"/><view>{{text}}</view><button wx:if="{{action}}" class="touch-target soft" bindtap="act">{{action}}</button></view>
