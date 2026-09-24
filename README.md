@@ -42,3 +42,25 @@ curl -fsS https://bttlove.cn/health
 ```
 
 DNS 应将 `bttlove.cn` 指向服务器公网 IP，Caddy 会自动申请 HTTPS 证书。微信后台需要将 `https://bttlove.cn` 配置为 request 合法域名；上传小程序前，在 `Frontend/services/config.ts` 填入微信订阅消息模板 ID、运营主体、联系方式和数据保存期限，并执行 `npm run build` 生成微信开发者工具所需文件。真实 AppSecret、数据库密码和会话密钥只在服务器 `.env.production` 中填写。
+
+候选版本将 `WECHAT_MINIPROGRAM_STATE` 设为 `trial`，订阅消息跳转体验版；正式发布后才改为 `formal`。当前模板字段为 `thing1`、`thing4`、`thing15`、`time23`、`phrase9`，更换模板时需要同步核对服务端映射。当前个人主体账号的手机号能力未开通，真实登录仍需确认并适配可用的登录方式。
+
+### 从本地镜像离线部署
+
+服务器无法访问镜像仓库时，先在本地构建与验证 amd64 镜像，再将代码包及镜像包上传至服务器。代码包不能包含 `.env`、`.env.production`、文档或数据库文件。
+
+```bash
+docker build --platform linux/amd64 --target runtime -t mifeng-api:prod .
+docker save mifeng-api:prod | gzip > mifeng-api.tar.gz
+# 在服务器导入镜像后执行：
+docker load -i mifeng-api.tar.gz
+docker compose --env-file .env.production -f compose.production.yaml -f compose.offline.yaml up -d --no-build --pull never
+```
+
+离线模式复用已验证包含 Prisma CLI 的运行镜像执行迁移。生产库只运行迁移，禁止执行 `db:seed`。容器日志限制为每个文件 10 MB、最多 3 个文件。
+
+### 数据库备份
+
+服务器部署路径为 `/opt/mifeng`。将 `deploy/mifeng-backup.service` 和 `deploy/mifeng-backup.timer` 安装到 `/etc/systemd/system/`，启用定时器后每日北京时间 03:15 左右保存备份到 `/opt/mifeng/backups`。可手动运行 `sudo /opt/mifeng/deploy/backup.sh`；脚本使用 PostgreSQL 自定义归档格式，并验证归档可读取。
+
+备份保存在同一台服务器，不能替代异地备份。目前不自动清理旧备份，需根据最终数据保存政策制定保留期限，并监控磁盘空间。恢复测试应使用单独临时数据库，不能覆盖生产库。

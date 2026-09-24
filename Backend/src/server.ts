@@ -11,7 +11,7 @@ const server = createApp(clock, w).listen(
   process.env.HOST ?? "127.0.0.1",
   () =>
     console.log(
-      `蜜蜂本地服务已启动，端口 ${port}；微信模式 ${process.env.WECHAT_MODE}`,
+      `蜜蜂服务已启动，端口 ${port}；微信模式 ${process.env.WECHAT_MODE}`,
     ),
 );
 let running = false;

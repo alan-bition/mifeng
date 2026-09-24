@@ -1,7 +1,14 @@
 name: mifeng-production
 
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   postgres:
+    logging: *logging
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
@@ -18,6 +25,8 @@ services:
     networks: [internal]
 
   migrate:
+    image: mifeng-migrate:prod
+    logging: *logging
     build:
       context: .
       target: build
@@ -38,6 +47,8 @@ services:
     networks: [internal]
 
   api:
+    image: mifeng-api:prod
+    logging: *logging
     build:
       context: .
       target: runtime
@@ -62,6 +73,7 @@ services:
     networks: [internal]
 
   caddy:
+    logging: *logging
     image: caddy:2.9-alpine
     restart: unless-stopped
     ports:

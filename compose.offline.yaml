@@ -1,0 +1,5 @@
+# The exported runtime image includes Prisma CLI 6.19 for migrations.
+# Use only after verifying this image's migration command in an isolated database.
+services:
+  migrate:
+    image: mifeng-api:prod

@@ -80,11 +80,18 @@ export class ProductionWechat implements WechatAdapter {
   private readonly appId: string;
   private readonly appSecret: string;
   private readonly templateId: string;
+  private readonly miniProgramState: "developer" | "trial" | "formal";
 
   constructor() {
     this.appId = required("WECHAT_APPID");
     this.appSecret = required("WECHAT_APP_SECRET");
     this.templateId = required("WECHAT_SUBSCRIBE_TEMPLATE_ID");
+    const state = process.env.WECHAT_MINIPROGRAM_STATE ?? "trial";
+    if (!["developer", "trial", "formal"].includes(state))
+      throw new Error(
+        "WECHAT_MINIPROGRAM_STATE 必须是 developer、trial 或 formal",
+      );
+    this.miniProgramState = state as "developer" | "trial" | "formal";
   }
 
   async login(code: string, phoneCode: string) {
@@ -122,13 +129,14 @@ export class ProductionWechat implements WechatAdapter {
         touser: message.openid,
         template_id: this.templateId,
         page: message.page ?? "pages/home/index",
-        miniprogram_state:
-          process.env.NODE_ENV === "production" ? "formal" : "trial",
+        miniprogram_state: this.miniProgramState,
         lang: "zh_CN",
         data: {
           thing1: { value: message.itemName.slice(0, 20) },
-          time2: { value: message.reminderTime.slice(0, 16) },
-          phrase3: { value: message.status.slice(0, 5) },
+          thing4: { value: message.status.slice(0, 20) },
+          thing15: { value: "宝宝照护待办" },
+          time23: { value: message.reminderTime.slice(0, 16) },
+          phrase9: { value: "一般" },
         },
       };
       await this.withToken((token) =>
