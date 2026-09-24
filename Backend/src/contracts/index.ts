@@ -32,7 +32,6 @@ export const ErrorResponse = z.object({
 export const LoginRequest = z
   .object({
     code: z.string().min(1),
-    phoneCode: z.string().min(1),
     agreed: z.literal(true),
   })
   .strict();

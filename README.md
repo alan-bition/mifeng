@@ -43,7 +43,7 @@ curl -fsS https://bttlove.cn/health
 
 DNS 应将 `bttlove.cn` 指向服务器公网 IP，Caddy 会自动申请 HTTPS 证书。微信后台需要将 `https://bttlove.cn` 配置为 request 合法域名；上传小程序前，在 `Frontend/services/config.ts` 填入微信订阅消息模板 ID、运营主体、联系方式和数据保存期限，并执行 `npm run build` 生成微信开发者工具所需文件。真实 AppSecret、数据库密码和会话密钥只在服务器 `.env.production` 中填写。
 
-候选版本将 `WECHAT_MINIPROGRAM_STATE` 设为 `trial`，订阅消息跳转体验版；正式发布后才改为 `formal`。当前模板字段为 `thing1`、`thing4`、`thing15`、`time23`、`phrase9`，更换模板时需要同步核对服务端映射。当前个人主体账号的手机号能力未开通，真实登录仍需确认并适配可用的登录方式。
+候选版本将 `WECHAT_MINIPROGRAM_STATE` 设为 `trial`，订阅消息跳转体验版；正式发布后才改为 `formal`。当前模板字段为 `thing1`、`thing4`、`thing15`、`time23`、`phrase9`，更换模板时需要同步核对服务端映射。登录使用 wx.login 换取 openid 建立账号，不申请或保存手机号。
 
 ### 从本地镜像离线部署
 

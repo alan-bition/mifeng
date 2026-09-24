@@ -26,7 +26,7 @@ export function routes(clock: Clock, wechat: WechatAdapter) {
       switch (name) {
         case "login": {
           const x = C.LoginRequest.parse(b);
-          result = await login(x.code, x.phoneCode, clock, wechat);
+          result = await login(x.code, clock, wechat);
           break;
         }
         case "me":

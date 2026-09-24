@@ -7,7 +7,8 @@ export const WECHAT_MODE: WechatMode = "production";
 export const WECHAT_SUBSCRIBE_TEMPLATE_ID =
   "mE2WOgID2FuV8hIv2miVQ_XylznvNHW5JWIhsFcyRcQ";
 
-// Replace these placeholders with the filed operator details before release.
-export const LEGAL_OPERATOR_NAME = "【请填写运营主体名称】";
-export const LEGAL_OPERATOR_CONTACT = "【请填写客服联系方式】";
-export const LEGAL_DATA_RETENTION = "【请填写数据保存期限】";
+// Public developer designation and contact shown in the WeChat privacy guide.
+export const LEGAL_OPERATOR_NAME = "蜜蜂智囊团小程序开发者";
+export const LEGAL_OPERATOR_CONTACT = "1757134156@qq.com";
+export const LEGAL_DATA_RETENTION =
+  "除法律法规另有规定外，为实现处理目的所必要的最短时间";

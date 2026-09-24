@@ -44,7 +44,6 @@ async function login(role) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       code: `local:${role}`,
-      phoneCode: "local-phone",
       agreed: true,
     }),
   });

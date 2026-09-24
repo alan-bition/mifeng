@@ -20,9 +20,9 @@ async function main() {
   const clock = new FixedClock("2026-09-21T10:02:00+08:00"),
     s = new CareService(clock),
     w = new LocalWechat();
-  const mom = await login("local:mom", "local-phone", clock, w),
-    dad = await login("local:dad", "local-phone", clock, w),
-    aunt = await login("local:aunt", "local-phone", clock, w);
+  const mom = await login("local:mom", clock, w),
+    dad = await login("local:dad", clock, w),
+    aunt = await login("local:aunt", clock, w);
   const f = await s.createFamily(mom.user.id, {
     name: "甜甜的家",
     babyName: "甜甜",

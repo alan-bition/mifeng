@@ -9,9 +9,6 @@ export type ReminderMessage = {
 
 type WxResponse = { errcode?: number; errmsg?: string };
 type SessionResponse = WxResponse & { openid?: string; session_key?: string };
-type PhoneResponse = WxResponse & {
-  phone_info?: { phoneNumber?: string; purePhoneNumber?: string };
-};
 
 const wxError = (body: WxResponse, fallback: string) =>
   body.errcode && body.errcode !== 0
@@ -34,10 +31,7 @@ async function readWx<T extends WxResponse>(
 }
 
 export interface WechatAdapter {
-  login(
-    code: string,
-    phoneCode: string,
-  ): Promise<{ openid: string; phone: string; nickname: string }>;
+  login(code: string): Promise<{ openid: string; nickname: string }>;
   send(
     memberId: string,
     outcome: string,
@@ -46,11 +40,8 @@ export interface WechatAdapter {
 }
 export class LocalWechat implements WechatAdapter {
   calls: string[] = [];
-  async login(code: string, phoneCode: string) {
-    if (
-      !/^local:(mom|dad|grandma|guest|aunt|new)$/.test(code) ||
-      phoneCode !== "local-phone"
-    )
+  async login(code: string) {
+    if (!/^local:(mom|dad|grandma|guest|aunt|new)$/.test(code))
       fail(401, "AUTH_WECHAT", "本地模拟授权失败");
     const key = code.slice(6);
     const names: Record<string, string> = {
@@ -63,7 +54,6 @@ export class LocalWechat implements WechatAdapter {
     };
     return {
       openid: `mock-${key}`,
-      phone: `fictional-phone-${key}`,
       nickname: names[key] ?? "照护者",
     };
   }
@@ -94,7 +84,7 @@ export class ProductionWechat implements WechatAdapter {
     this.miniProgramState = state as "developer" | "trial" | "formal";
   }
 
-  async login(code: string, phoneCode: string) {
+  async login(code: string) {
     try {
       const session = await readWx<SessionResponse>(
         "https://api.weixin.qq.com/sns/jscode2session?" +
@@ -107,16 +97,7 @@ export class ProductionWechat implements WechatAdapter {
       );
       if (!session.openid || !session.session_key)
         throw new Error("微信登录未返回有效身份");
-      const token = await this.token();
-      const phone = await readWx<PhoneResponse>(
-        "https://api.weixin.qq.com/wxa/business/getuserphonenumber?access_token=" +
-          encodeURIComponent(token),
-        { method: "POST", body: JSON.stringify({ code: phoneCode }) },
-      );
-      const number =
-        phone.phone_info?.purePhoneNumber ?? phone.phone_info?.phoneNumber;
-      if (!number) throw new Error("微信未返回手机号");
-      return { openid: session.openid, phone: number, nickname: "微信用户" };
+      return { openid: session.openid, nickname: "微信用户" };
     } catch {
       fail(401, "AUTH_WECHAT", "微信授权失败，请重新授权");
     }

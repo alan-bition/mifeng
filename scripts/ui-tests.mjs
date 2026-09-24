@@ -55,12 +55,10 @@ async function call(path, token, method = "GET", data) {
 }
 const mom = await call("/auth/login", "", "POST", {
   code: "local:mom",
-  phoneCode: "local-phone",
   agreed: true,
 });
 const dad = await call("/auth/login", "", "POST", {
   code: "local:dad",
-  phoneCode: "local-phone",
   agreed: true,
 });
 const family = "/families/" + fixture.familyId;
@@ -328,7 +326,6 @@ try {
     await (await p.$("textarea")).input("必须清理的旧家庭草稿");
     const newUser = await call("/auth/login", "", "POST", {
       code: "local:aunt",
-      phoneCode: "local-phone",
       agreed: true,
     });
     await mini.callWxMethod("setStorageSync", "mifeng.session", {
@@ -603,7 +600,7 @@ try {
   );
   await test(
     "AUTH-01 AUTH-02",
-    "查看协议不等于同意，拒绝手机号后仍留在登录页并可重试",
+    "查看协议不等于同意，取消微信登录后仍留在登录页并可重试",
     async () => {
       await mini.callWxMethod("removeStorageSync", "mifeng.session");
       await mini.evaluate(function () {
@@ -640,7 +637,7 @@ try {
       });
       await loginPage.callMethod("login");
       assert.equal((await mini.currentPage()).path, "pages/login/index");
-      assert.match(await loginPage.data("error"), /已拒绝手机号授权/);
+      assert.match(await loginPage.data("error"), /已取消微信登录授权/);
       await mini.mockWxMethod("showActionSheet", { tapIndex: 0 });
       await loginPage.callMethod("login");
       await poll(

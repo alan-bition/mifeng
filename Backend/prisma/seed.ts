@@ -11,10 +11,10 @@ async function seed() {
     throw new Error("Seed only supports mifeng_dev");
   const w = new LocalWechat(),
     s = new CareService(clock);
-  const mom = await login("local:mom", "local-phone", clock, w);
-  const dad = await login("local:dad", "local-phone", clock, w);
-  const grandma = await login("local:grandma", "local-phone", clock, w);
-  const aunt = await login("local:aunt", "local-phone", clock, w);
+  const mom = await login("local:mom", clock, w);
+  const dad = await login("local:dad", clock, w);
+  const grandma = await login("local:grandma", clock, w);
+  const aunt = await login("local:aunt", clock, w);
   let f = (await s.families(mom.user.id)).families.find((f) => !f.archived);
   if (!f)
     f = await s.createFamily(mom.user.id, {

@@ -1,16 +1,11 @@
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { db } from "./database";
 import { fail } from "../lib/errors";
 import type { Clock } from "../lib/clock";
 import type { WechatAdapter } from "../wechat/adapter";
 export const hash = (v: string) => createHash("sha256").update(v).digest("hex");
-export async function login(
-  code: string,
-  phoneCode: string,
-  clock: Clock,
-  wechat: WechatAdapter,
-) {
-  const identity = await wechat.login(code, phoneCode);
+export async function login(code: string, clock: Clock, wechat: WechatAdapter) {
+  const identity = await wechat.login(code);
   const secret = process.env.SESSION_SECRET;
   if (!secret || secret.length < 32)
     throw new Error("SESSION_SECRET must have at least 32 characters");
@@ -26,9 +21,6 @@ export async function login(
     create: {
       openid: identity.openid,
       nickname: identity.nickname,
-      phoneDigest: createHmac("sha256", secret)
-        .update(identity.phone)
-        .digest("hex"),
     },
   });
   const token = randomBytes(32).toString("base64url");

@@ -36,7 +36,7 @@ const record = (extra: Record<string, unknown> = {}) => ({
 async function signed(person: string) {
   const r = await api
     .post("/api/auth/login")
-    .send({ code: `local:${person}`, phoneCode: "local-phone", agreed: true })
+    .send({ code: `local:${person}`, agreed: true })
     .expect(200);
   return r.body as { token: string; user: { id: string } };
 }
@@ -236,11 +236,11 @@ describe("真实 PostgreSQL 与接口", () => {
   it("AUTH-01 AUTH-02: 未同意、拒绝授权和错误凭证不签发会话", async () => {
     await api
       .post("/api/auth/login")
-      .send({ code: "local:new", phoneCode: "local-phone", agreed: false })
+      .send({ code: "local:new", agreed: false })
       .expect(400);
     await api
       .post("/api/auth/login")
-      .send({ code: "local:new", phoneCode: "denied", agreed: true })
+      .send({ code: "invalid-code", agreed: true })
       .expect(401);
     expect(await db.user.count({ where: { openid: "mock-new" } })).toBe(0);
   });
@@ -268,11 +268,11 @@ describe("真实 PostgreSQL 与接口", () => {
   it("AUTH-02 AUTH-04: 首次业务登录标记只出现一次，重登不强制新建宝宝", async () => {
     const first = await api
       .post("/api/auth/login")
-      .send({ code: "local:new", phoneCode: "local-phone", agreed: true })
+      .send({ code: "local:new", agreed: true })
       .expect(200);
     const next = await api
       .post("/api/auth/login")
-      .send({ code: "local:new", phoneCode: "local-phone", agreed: true })
+      .send({ code: "local:new", agreed: true })
       .expect(200);
     expect(first.body.isNewUser).toBe(true);
     expect(next.body.isNewUser).toBe(false);
@@ -868,9 +868,9 @@ describe("真实 PostgreSQL 与接口", () => {
     expect(bad.body.code).toBe("VALIDATION");
     expect(bad.body.details.amountMl).toBeDefined();
   });
-  it("SAFE-05: 数据库仅存摘要，业务接口不泄露凭证", async () => {
+  it("SAFE-05: 不采集手机号，数据库仅存会话摘要，业务接口不泄露凭证", async () => {
     const user = await db.user.findUniqueOrThrow({ where: { id: uid } });
-    expect(user.phoneDigest).toMatch(/^[a-f0-9]{64}$/);
+    expect(user.phoneDigest).toBeNull();
     const session = await db.session.findFirstOrThrow({
       where: { userId: uid },
     });

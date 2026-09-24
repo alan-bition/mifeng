@@ -51,3 +51,42 @@ it("拒绝无效的订阅消息跳转环境", () => {
   vi.stubEnv("WECHAT_MINIPROGRAM_STATE", "invalid");
   expect(() => new ProductionWechat()).toThrow("WECHAT_MINIPROGRAM_STATE");
 });
+
+it("微信登录仅交换身份凭证，不申请手机号或返回 session_key", async () => {
+  configure();
+  const fetchMock = vi.fn().mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({
+        openid: "wx-test-user",
+        session_key: "private-session-key",
+      }),
+    ),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  const identity = await new ProductionWechat().login("single-use-code");
+  expect(identity).toEqual({ openid: "wx-test-user", nickname: "微信用户" });
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  const url = new URL(fetchMock.mock.calls[0]![0]);
+  expect(url.pathname).toBe("/sns/jscode2session");
+  expect(url.searchParams.get("js_code")).toBe("single-use-code");
+  expect(JSON.stringify(identity)).not.toMatch(
+    /phone|session_key|private-session-key/,
+  );
+});
+
+it("无效微信凭证不会建立身份且不泄露微信错误细节", async () => {
+  configure();
+  vi.stubGlobal(
+    "fetch",
+    vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ errcode: 40029, errmsg: "private detail" }),
+        ),
+      ),
+  );
+  await expect(new ProductionWechat().login("bad-code")).rejects.toMatchObject({
+    message: "微信授权失败，请重新授权",
+  });
+});

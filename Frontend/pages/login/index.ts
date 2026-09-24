@@ -1,6 +1,6 @@
 import { state } from "../../services/session";
 import { request } from "../../services/api";
-import { authorization, WECHAT_MODE } from "../../services/wechat";
+import { authorization } from "../../services/wechat";
 import { style, errorText, go } from "../../utils/page";
 import type { Family } from "../../typings/api";
 Page({
@@ -8,7 +8,6 @@ Page({
     agreed: false,
     busy: false,
     error: "",
-    production: WECHAT_MODE === "production",
     uiStyle: style(),
     large: wx.getAppBaseInfo().fontSizeSetting >= 25,
   },
@@ -52,7 +51,7 @@ Page({
   privacy() {
     go("/pages/legal/index?type=privacy");
   },
-  async login(e?: WechatMiniprogram.ButtonGetPhoneNumber) {
+  async login() {
     if (!this.data.agreed) {
       this.setData({ error: "请先阅读并同意用户协议和隐私政策" });
       return;
@@ -60,7 +59,7 @@ Page({
     if (this.data.busy) return;
     this.setData({ busy: true, error: "" });
     try {
-      const authorizationPayload = await authorization(e?.detail?.code);
+      const authorizationPayload = await authorization();
       const r = await request<{
         isNewUser: boolean;
         token: string;

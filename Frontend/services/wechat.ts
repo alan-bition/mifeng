@@ -5,7 +5,6 @@ export { WECHAT_MODE };
 
 export type AuthorizationPayload = {
   code: string;
-  phoneCode: string;
   agreed: true;
 };
 
@@ -21,10 +20,9 @@ export async function localAuthorization(): Promise<AuthorizationPayload> {
       "模拟拒绝授权",
     ],
   });
-  if (tapIndex === 5) throw new Error("已拒绝手机号授权，可重新授权");
+  if (tapIndex === 5) throw new Error("已取消微信登录，可重新尝试");
   return {
     code: `local:${["mom", "dad", "grandma", "aunt", "new"][tapIndex]}`,
-    phoneCode: "local-phone",
     agreed: true,
   };
 }
@@ -38,13 +36,10 @@ function loginCode(): Promise<string> {
   });
 }
 
-/** Starts the real login exchange after the getPhoneNumber callback. */
-export async function authorization(
-  phoneCode?: string,
-): Promise<AuthorizationPayload> {
+/** Exchange a fresh wx.login code only after the user has agreed to the terms. */
+export async function authorization(): Promise<AuthorizationPayload> {
   if (WECHAT_MODE === "local") return localAuthorization();
-  if (!phoneCode) throw new Error("请点击手机号授权后继续");
-  return { code: await loginCode(), phoneCode, agreed: true };
+  return { code: await loginCode(), agreed: true };
 }
 
 /** Ask WeChat for the configured one-time reminder subscription. */
