@@ -55,13 +55,36 @@ export function request<T>(
           ),
         );
       },
-      fail: () =>
+      fail: (error) => {
+        if (epoch !== state.epoch) {
+          reject(new ApiError("STALE", "家庭已切换"));
+          return;
+        }
+        const errMsg = error?.errMsg ?? "";
+        const isDomainError = /not in domain list|不在.*域名|合法域名/i.test(
+          errMsg,
+        );
+        const isTlsError = /SSL|TLS|certificate|证书/i.test(errMsg);
+        const isTimeout = /timeout|超时/i.test(errMsg);
         reject(
           new ApiError(
-            epoch !== state.epoch ? "STALE" : "NETWORK",
-            "网络连接中断，输入已保留，请重试",
+            isDomainError
+              ? "WECHAT_DOMAIN"
+              : isTlsError
+                ? "TLS"
+                : isTimeout
+                  ? "TIMEOUT"
+                  : "NETWORK",
+            isDomainError
+              ? "请先配置小程序 request 合法域名后再登录"
+              : isTlsError
+                ? "服务器安全连接失败，请稍后重试"
+                : isTimeout
+                  ? "服务器响应超时，输入已保留，请重试"
+                  : "网络连接中断，输入已保留，请重试",
           ),
-        ),
+        );
+      },
       complete: () => {
         if (task) state.untrack(task);
       },

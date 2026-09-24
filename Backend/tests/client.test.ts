@@ -114,4 +114,13 @@ it("SAFE-01: 网络、业务、服务端与鉴权错误可区分，鉴权失效�
   const expected = expect(p).rejects.toMatchObject({ code: "NETWORK" });
   pending?.fail?.({ errMsg: "request:fail offline" });
   await expected;
+  const domainRequest = request("/test");
+  const domainError = expect(domainRequest).rejects.toMatchObject({
+    code: "WECHAT_DOMAIN",
+    message: "请先配置小程序 request 合法域名后再登录",
+  });
+  pending?.fail?.({
+    errMsg: "request:fail https://bttlove.cn 不在以下 request 合法域名列表中",
+  });
+  await domainError;
 });
