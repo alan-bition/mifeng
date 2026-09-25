@@ -16,6 +16,7 @@ Page({
   data: {
     large: wx.getAppBaseInfo().fontSizeSetting >= 25,
     stats: null as StatsDto | null,
+    breastMinutesDisplay: 0,
     date: today(),
     period: "day",
     periods: [
@@ -61,7 +62,11 @@ Page({
         `/stats?date=${this.data.date}&period=${this.data.period}`,
       );
       if (generation !== this.refreshGeneration) return;
-      this.setData({ stats, error: "" });
+      this.setData({
+        stats,
+        breastMinutesDisplay: Math.round(stats.total?.breastMinutes ?? 0),
+        error: "",
+      });
       wx.nextTick(() => this.draw());
     } catch (e) {
       if (generation === this.refreshGeneration)
