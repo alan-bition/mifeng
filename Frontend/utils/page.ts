@@ -1,6 +1,19 @@
 import { state } from "../services/session";
 import { request, ApiError } from "../services/api";
 import type { Family } from "../typings/api";
+const FAMILY_CACHE_TTL = 15_000;
+let familyCache:
+  | {
+      token: string;
+      expiresAt: number;
+      result: { canCreate: boolean; families: Family[] };
+    }
+  | undefined;
+
+export function invalidateFamilyCache() {
+  familyCache = undefined;
+}
+
 export type Event = WechatMiniprogram.CustomEvent;
 export type InputEvent = WechatMiniprogram.Input;
 export function value(e: Event) {
@@ -15,13 +28,27 @@ export async function guard() {
     return false;
   }
   try {
-    const result = await request<{ canCreate: boolean; families: Family[] }>(
-      "/families",
-    );
+    const now = Date.now();
+    const cached =
+      familyCache &&
+      familyCache.token === state.token &&
+      familyCache.expiresAt > now
+        ? familyCache.result
+        : await request<{ canCreate: boolean; families: Family[] }>(
+            "/families",
+          );
+    if (cached !== familyCache?.result)
+      familyCache = {
+        token: state.token,
+        expiresAt: now + FAMILY_CACHE_TTL,
+        result: cached,
+      };
+    const result = cached;
     const f =
       result.families.find((v) => v.id === state.family?.id) ??
       result.families.find((v) => !v.archived);
     if (!f) {
+      invalidateFamilyCache();
       state.select(null);
       wx.reLaunch({ url: "/pages/mine/family/index" });
       return false;
@@ -42,6 +69,7 @@ export function errorText(e: unknown) {
 export async function showError(e: unknown) {
   if (e instanceof ApiError && e.code === "STALE") return;
   if (e instanceof ApiError && e.code === "FAM_ACCESS") {
+    invalidateFamilyCache();
     state.select(null);
     wx.reLaunch({ url: "/pages/mine/family/index" });
   }
@@ -63,7 +91,7 @@ export function duration(seconds: number) {
 }
 export function style() {
   const font = wx.getAppBaseInfo().fontSizeSetting ?? 16;
-  return `--font-factor:${Math.min(1.6, Math.max(1, font / 16))};${wx.getStorageSync("mifeng.reduceMotion") ? "--duration-press:0ms;--duration-switch:0ms;--duration-feedback:0ms;" : ""}`;
+  return `--font-factor:${Math.min(1.6, Math.max(1, font / 16))};`;
 }
 export async function confirm(title: string, content: string) {
   return (

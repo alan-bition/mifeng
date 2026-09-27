@@ -51,6 +51,21 @@ export const FamilyInput = z
   })
   .strict();
 export const CreateFamily = FamilyInput.extend({ intentId: Id });
+export const BabyInput = z
+  .object({
+    name: z.string().trim().min(1).max(20),
+    birthDate: Day,
+    defaultFormulaMl: z.number().int().positive().max(2000),
+  })
+  .strict();
+export const CreateBaby = BabyInput.extend({ intentId: Id });
+export const UpdateBaby = BabyInput.extend({ archived: z.boolean() });
+export const BabyView = BabyInput.extend({
+  id: Id,
+  familyId: Id,
+  archived: z.boolean(),
+  age: z.string(),
+}).strip();
 export const FamilyView = FamilyInput.extend({
   id: Id,
   ownerId: Id,
@@ -58,6 +73,8 @@ export const FamilyView = FamilyInput.extend({
   archived: z.boolean(),
   age: z.string(),
   mode: Mode,
+  defaultBabyId: Id.optional(),
+  babies: z.array(BabyView).default([]),
 }).strip();
 export const FamiliesResponse = z.object({
   canCreate: z.boolean(),
@@ -78,6 +95,7 @@ export const TransferInput = z.object({ userId: Id }).strict();
 export const PreferenceInput = z.object({ mode: Mode }).strict();
 export const ItemInput = z
   .object({
+    babyId: Id.optional(),
     category: z.enum(["supplement", "care"]),
     name: z.string().trim().min(1).max(30),
   })
@@ -88,6 +106,7 @@ export const ItemView = ItemInput.extend({
 }).strip();
 export const RecordInput = z
   .object({
+    babyId: Id.optional(),
     type: RecordType,
     occurredAt: z.string().datetime({ offset: true }),
     startAt: z.string().datetime({ offset: true }).optional(),
@@ -154,6 +173,7 @@ export const RecordView = z.object({
 export const RecordsQuery = z.object({
   date: Day.optional(),
   type: RecordType.optional(),
+  babyId: Id.optional(),
   cursor: Id.optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
 });
@@ -161,7 +181,9 @@ export const RecordsResponse = z.object({
   records: z.array(RecordView),
   nextCursor: Id.nullable(),
 });
-export const TimerInput = z.object({ type: TimerType }).strict();
+export const TimerInput = z
+  .object({ type: TimerType, babyId: Id.optional() })
+  .strict();
 export const TimerAction = z
   .object({ version: z.number().int().positive() })
   .strict();
@@ -207,7 +229,9 @@ export const SubscribeInput = z.object({ subscribed: z.boolean() }).strict();
 export const StatsQuery = z.object({
   date: Day,
   period: z.enum(["day", "week"]).default("day"),
+  babyId: Id.optional(),
 });
+export const BabyQuery = z.object({ babyId: Id.optional() });
 export const StatDay = z.object({
   date: Day,
   formulaMl: z.number(),
@@ -215,12 +239,61 @@ export const StatDay = z.object({
   breastCount: z.number(),
   breastMinutes: z.number(),
 });
+export const FormulaRecord = z.object({
+  id: Id,
+  occurredAt: z.string(),
+  amountMl: z.number().int().positive(),
+});
 export const StatsResponse = z.object({
   start: Day,
   end: Day,
   mode: Mode,
+  baby: BabyView,
   days: z.array(StatDay),
   total: StatDay,
+  formulaRecords: z.array(FormulaRecord),
+});
+export const InsightQuery = z.object({
+  endDate: Day,
+  window: z.coerce
+    .number()
+    .int()
+    .refine((v) => v === 7 || v === 30, "只支持 7 或 30 天"),
+  babyId: Id.optional(),
+});
+export const InsightDay = z.object({
+  date: Day,
+  formulaMl: z.number(),
+  formulaCount: z.number(),
+  breastCount: z.number(),
+  breastMinutes: z.number(),
+});
+export const InsightResponse = z.object({
+  baby: BabyView,
+  start: Day,
+  end: Day,
+  window: z.number(),
+  activeDays: z.number(),
+  feedingEvents: z.number(),
+  totals: z.object({
+    formulaMl: z.number(),
+    formulaCount: z.number(),
+    breastCount: z.number(),
+    breastMinutes: z.number(),
+  }),
+  daily: z.array(InsightDay),
+  rhythm: z.object({
+    averageIntervalMinutes: z.number().nullable(),
+    medianFormulaMl: z.number().nullable(),
+    periods: z.array(z.object({ period: z.string(), count: z.number() })),
+  }),
+  comparison: z.object({
+    previousFormulaMl: z.number(),
+    previousFormulaCount: z.number(),
+    formulaMlDeltaPercent: z.number().nullable(),
+    formulaCountDeltaPercent: z.number().nullable(),
+  }),
+  summary: z.string().nullable(),
 });
 export const InviteView = z.object({
   id: Id,
@@ -231,12 +304,14 @@ export const InviteView = z.object({
 });
 export const HomeView = z.object({
   family: FamilyView,
+  baby: BabyView,
   timers: z.array(TimerView),
   todos: z.array(TodoView),
   recent: z.array(RecordView),
   today: Day,
 });
 export type Family = z.infer<typeof FamilyView>;
+export type Baby = z.infer<typeof BabyView>;
 export type RecordDto = z.infer<typeof RecordView>;
 export type TimerDto = z.infer<typeof TimerView>;
 export type TodoDto = z.infer<typeof TodoView>;
@@ -245,6 +320,7 @@ export type MemberDto = z.infer<typeof MemberView>;
 export type ItemDto = z.infer<typeof ItemView>;
 export type PlanDto = z.infer<typeof PlanView>;
 export type StatsDto = z.infer<typeof StatsResponse>;
+export type InsightDto = z.infer<typeof InsightResponse>;
 export type Endpoint = {
   method: "get" | "post" | "put" | "delete";
   path: string;
@@ -270,6 +346,28 @@ export const endpoints = {
     body: CreateFamily,
     response: FamilyView,
   },
+  babies: {
+    method: "get",
+    path: "/families/:familyId/babies",
+    response: z.array(BabyView),
+  },
+  createBaby: {
+    method: "post",
+    path: "/families/:familyId/babies",
+    body: CreateBaby,
+    response: BabyView,
+  },
+  updateBaby: {
+    method: "put",
+    path: "/families/:familyId/babies/:babyId",
+    body: UpdateBaby,
+    response: BabyView,
+  },
+  archiveBaby: {
+    method: "post",
+    path: "/families/:familyId/babies/:babyId/archive",
+    response: BabyView,
+  },
   family: { method: "get", path: "/families/:familyId", response: FamilyView },
   updateFamily: {
     method: "put",
@@ -277,7 +375,12 @@ export const endpoints = {
     body: FamilyInput,
     response: FamilyView,
   },
-  home: { method: "get", path: "/families/:familyId/home", response: HomeView },
+  home: {
+    method: "get",
+    path: "/families/:familyId/home",
+    query: BabyQuery,
+    response: HomeView,
+  },
   members: {
     method: "get",
     path: "/families/:familyId/members",
@@ -354,6 +457,7 @@ export const endpoints = {
   timers: {
     method: "get",
     path: "/families/:familyId/timers",
+    query: BabyQuery,
     response: z.array(TimerView),
   },
   startTimer: {
@@ -377,6 +481,7 @@ export const endpoints = {
   items: {
     method: "get",
     path: "/families/:familyId/items",
+    query: BabyQuery,
     response: z.array(ItemView),
   },
   createItem: {
@@ -388,6 +493,7 @@ export const endpoints = {
   plans: {
     method: "get",
     path: "/families/:familyId/reminders",
+    query: BabyQuery,
     response: z.array(PlanView),
   },
   savePlan: {
@@ -399,6 +505,7 @@ export const endpoints = {
   todos: {
     method: "get",
     path: "/families/:familyId/todos",
+    query: BabyQuery,
     response: z.array(TodoView),
   },
   check: {
@@ -424,5 +531,11 @@ export const endpoints = {
     path: "/families/:familyId/stats",
     query: StatsQuery,
     response: StatsResponse,
+  },
+  insights: {
+    method: "get",
+    path: "/families/:familyId/insights",
+    query: InsightQuery,
+    response: InsightResponse,
   },
 } satisfies Record<string, Endpoint>;

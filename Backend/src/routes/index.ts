@@ -41,6 +41,18 @@ export function routes(clock: Clock, wechat: WechatAdapter) {
         case "createFamily":
           result = await s.createFamily(u, C.CreateFamily.parse(b));
           break;
+        case "babies":
+          result = await s.babies(u, f);
+          break;
+        case "createBaby":
+          result = await s.createBaby(u, f, C.CreateBaby.parse(b));
+          break;
+        case "updateBaby":
+          result = await s.updateBaby(u, f, p("babyId"), C.UpdateBaby.parse(b));
+          break;
+        case "archiveBaby":
+          result = await s.archiveBaby(u, f, p("babyId"));
+          break;
         case "family":
           result = await s.family(u, f);
           break;
@@ -48,7 +60,7 @@ export function routes(clock: Clock, wechat: WechatAdapter) {
           result = await s.updateFamily(u, f, C.FamilyInput.parse(b));
           break;
         case "home":
-          result = await s.home(u, f);
+          result = await s.home(u, f, C.BabyQuery.parse(q).babyId);
           break;
         case "members":
           result = await s.members(u, f);
@@ -110,10 +122,13 @@ export function routes(clock: Clock, wechat: WechatAdapter) {
           result = await s.deleteRecord(u, f, p("recordId"));
           break;
         case "timers":
-          result = await s.timers(u, f);
+          result = await s.timers(u, f, C.BabyQuery.parse(q).babyId);
           break;
         case "startTimer":
-          result = await s.startTimer(u, f, C.TimerInput.parse(b).type);
+          {
+            const input = C.TimerInput.parse(b);
+            result = await s.startTimer(u, f, input.type, input.babyId);
+          }
           break;
         case "finishTimer":
           result = await s.finishTimer(
@@ -133,19 +148,19 @@ export function routes(clock: Clock, wechat: WechatAdapter) {
           );
           break;
         case "items":
-          result = await s.items(u, f);
+          result = await s.items(u, f, C.BabyQuery.parse(q).babyId);
           break;
         case "createItem":
           result = await s.createItem(u, f, C.ItemInput.parse(b));
           break;
         case "plans":
-          result = await s.plans(u, f);
+          result = await s.plans(u, f, C.BabyQuery.parse(q).babyId);
           break;
         case "savePlan":
           result = await s.savePlan(u, f, p("itemId"), C.PlanInput.parse(b));
           break;
         case "todos":
-          result = await s.todos(u, f);
+          result = await s.todos(u, f, C.BabyQuery.parse(q).babyId);
           break;
         case "check":
           result = await s.check(u, f, p("itemId"), C.CheckInput.parse(b));
@@ -162,6 +177,9 @@ export function routes(clock: Clock, wechat: WechatAdapter) {
           break;
         case "stats":
           result = await s.stats(u, f, C.StatsQuery.parse(q));
+          break;
+        case "insights":
+          result = await s.insights(u, f, C.InsightQuery.parse(q));
           break;
       }
       const parsed = e.response.safeParse(result);

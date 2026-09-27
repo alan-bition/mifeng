@@ -1,4 +1,9 @@
-import type { CareRecord, Family, Timer } from "@prisma/client";
+import type {
+  Baby as BabyRow,
+  CareRecord,
+  Family,
+  Timer,
+} from "@prisma/client";
 import { z } from "zod";
 import * as C from "../contracts";
 import { db, transaction, type Tx } from "./database";
@@ -10,20 +15,73 @@ import {
   addDays,
   weekday,
   age,
+  localTime,
   type Clock,
 } from "../lib/clock";
 import { randomBytes } from "node:crypto";
 export class CareService {
   constructor(public clock: Clock) {}
+  babyView(b: BabyRow) {
+    return C.BabyView.parse({
+      ...b,
+      archived: !!b.archivedAt,
+      age: age(b.birthDate, day(this.clock.now())),
+    });
+  }
+  async selectedBaby(tx: Tx, f: Family, babyId?: string, write = false) {
+    let baby = babyId
+      ? await tx.baby.findFirst({ where: { id: babyId, familyId: f.id } })
+      : null;
+    if (!baby && babyId) fail(404, "BABY_NOT_FOUND", "宝宝不存在");
+    if (!baby && f.defaultBabyId)
+      baby = await tx.baby.findFirst({
+        where: { id: f.defaultBabyId, familyId: f.id },
+      });
+    if (!baby)
+      baby = await tx.baby.findFirst({
+        where: { familyId: f.id, archivedAt: null },
+        orderBy: { createdAt: "asc" },
+      });
+    if (!baby)
+      baby = await tx.baby.findFirst({
+        where: { familyId: f.id },
+        orderBy: { createdAt: "asc" },
+      });
+    if (!baby) fail(500, "BABY_MISSING", "家庭没有可用的宝宝档案");
+    if (write && baby.archivedAt)
+      fail(403, "BABY_ARCHIVED", "已归档宝宝仅可查看历史");
+    return baby;
+  }
+  async syncLegacyFamily(tx: Tx, f: Family, baby: BabyRow) {
+    return tx.family.update({
+      where: { id: f.id },
+      data: {
+        defaultBabyId: baby.id,
+        babyName: baby.name,
+        birthDate: baby.birthDate,
+        defaultFormulaMl: baby.defaultFormulaMl,
+      },
+    });
+  }
   async familyView(tx: Tx, f: Family, u: string) {
     const pref = await tx.preference.findUnique({
       where: { familyId_userId: { familyId: f.id, userId: u } },
     });
+    const babies = await tx.baby.findMany({
+      where: { familyId: f.id },
+      orderBy: { createdAt: "asc" },
+    });
+    const defaultBaby = await this.selectedBaby(tx, f);
     return C.FamilyView.parse({
       ...f,
+      babyName: defaultBaby.name,
+      birthDate: defaultBaby.birthDate,
+      defaultFormulaMl: defaultBaby.defaultFormulaMl,
       archived: !!f.archivedAt,
-      age: age(f.birthDate, day(this.clock.now())),
+      age: age(defaultBaby.birthDate, day(this.clock.now())),
       mode: pref?.mode ?? "formula_only",
+      babies: babies.map((b) => this.babyView(b)),
+      defaultBabyId: defaultBaby.id,
     });
   }
   async families(u: string) {
@@ -65,22 +123,56 @@ export class CareService {
         );
       }
       const { intentId, ...fields } = b;
-      const f = await tx.family.create({
+      let f = await tx.family.create({
         data: {
           ...fields,
           creatorId: u,
           ownerId: u,
           creationIntent: intentId,
           members: { create: { userId: u } },
-          items: {
-            create: [
-              { name: "维生素AD滴剂", category: "supplement", preset: true },
-              { name: "洗澡", category: "care", preset: true },
-              { name: "排气操", category: "care", preset: true },
-              { name: "外出", category: "care", preset: true },
-            ],
-          },
         },
+      });
+      const baby = await tx.baby.create({
+        data: {
+          familyId: f.id,
+          name: b.babyName,
+          birthDate: b.birthDate,
+          defaultFormulaMl: b.defaultFormulaMl,
+          creationIntent: `${intentId}:baby`,
+        },
+      });
+      f = await this.syncLegacyFamily(tx, f, baby);
+      await tx.careItem.createMany({
+        data: [
+          {
+            familyId: f.id,
+            babyId: baby.id,
+            name: "维生素AD滴剂",
+            category: "supplement",
+            preset: true,
+          },
+          {
+            familyId: f.id,
+            babyId: baby.id,
+            name: "洗澡",
+            category: "care",
+            preset: true,
+          },
+          {
+            familyId: f.id,
+            babyId: baby.id,
+            name: "排气操",
+            category: "care",
+            preset: true,
+          },
+          {
+            familyId: f.id,
+            babyId: baby.id,
+            name: "外出",
+            category: "care",
+            preset: true,
+          },
+        ],
       });
       await tx.user.update({
         where: { id: u },
@@ -97,11 +189,142 @@ export class CareService {
     this.validateBirth(b.birthDate);
     return transaction(f, async (tx) => {
       await access(tx, u, f, true, true);
-      return this.familyView(
-        tx,
-        await tx.family.update({ where: { id: f }, data: b }),
-        u,
-      );
+      const family = await tx.family.findUniqueOrThrow({ where: { id: f } });
+      const baby = await this.selectedBaby(tx, family, undefined, true);
+      const updatedBaby = await tx.baby.update({
+        where: { id: baby.id },
+        data: {
+          name: b.babyName,
+          birthDate: b.birthDate,
+          defaultFormulaMl: b.defaultFormulaMl,
+        },
+      });
+      const updatedFamily = await tx.family.update({
+        where: { id: f },
+        data: { name: b.name },
+      });
+      await this.syncLegacyFamily(tx, updatedFamily, updatedBaby);
+      return this.familyView(tx, updatedFamily, u);
+    });
+  }
+  async babies(u: string, f: string) {
+    await access(db, u, f);
+    return (
+      await db.baby.findMany({
+        where: { familyId: f },
+        orderBy: { createdAt: "asc" },
+      })
+    ).map((b) => this.babyView(b));
+  }
+  async createBaby(u: string, f: string, b: z.infer<typeof C.CreateBaby>) {
+    this.validateBirth(b.birthDate);
+    return transaction(f, async (tx) => {
+      await access(tx, u, f, true, true);
+      const family = await tx.family.findUniqueOrThrow({ where: { id: f } });
+      const prior = await tx.baby.findUnique({
+        where: { creationIntent: b.intentId },
+      });
+      if (prior) return this.babyView(prior);
+      const baby = await tx.baby.create({
+        data: {
+          familyId: f,
+          name: b.name,
+          birthDate: b.birthDate,
+          defaultFormulaMl: b.defaultFormulaMl,
+          creationIntent: b.intentId,
+        },
+      });
+      await tx.careItem.createMany({
+        data: [
+          {
+            familyId: f,
+            babyId: baby.id,
+            name: "维生素AD滴剂",
+            category: "supplement",
+            preset: true,
+          },
+          {
+            familyId: f,
+            babyId: baby.id,
+            name: "洗澡",
+            category: "care",
+            preset: true,
+          },
+          {
+            familyId: f,
+            babyId: baby.id,
+            name: "排气操",
+            category: "care",
+            preset: true,
+          },
+          {
+            familyId: f,
+            babyId: baby.id,
+            name: "外出",
+            category: "care",
+            preset: true,
+          },
+        ],
+      });
+      if (!family.defaultBabyId) await this.syncLegacyFamily(tx, family, baby);
+      return this.babyView(baby);
+    });
+  }
+  async updateBaby(
+    u: string,
+    f: string,
+    id: string,
+    b: z.infer<typeof C.UpdateBaby>,
+  ) {
+    this.validateBirth(b.birthDate);
+    return transaction(f, async (tx) => {
+      await access(tx, u, f, true, true);
+      const family = await tx.family.findUniqueOrThrow({ where: { id: f } });
+      const baby = await tx.baby.findFirst({ where: { id, familyId: f } });
+      if (!baby) fail(404, "BABY_NOT_FOUND", "宝宝不存在");
+      if (b.archived && !baby.archivedAt) {
+        const active = await tx.baby.count({
+          where: { familyId: f, archivedAt: null },
+        });
+        if (active <= 1) fail(409, "BABY_LAST_ACTIVE", "至少保留一个活动宝宝");
+        if (
+          await tx.timer.count({
+            where: { familyId: f, babyId: id, status: "active" },
+          })
+        )
+          fail(409, "TIMER_ACTIVE", "请先结束或取消进行中的计时");
+      }
+      const updated = await tx.baby.update({
+        where: { id },
+        data: {
+          name: b.name,
+          birthDate: b.birthDate,
+          defaultFormulaMl: b.defaultFormulaMl,
+          archivedAt: b.archived ? (baby.archivedAt ?? this.clock.now()) : null,
+        },
+      });
+      if (family.defaultBabyId === id && b.archived) {
+        const next = await tx.baby.findFirst({
+          where: { familyId: f, archivedAt: null },
+          orderBy: { createdAt: "asc" },
+        });
+        if (!next) fail(409, "BABY_LAST_ACTIVE", "至少保留一个活动宝宝");
+        await this.syncLegacyFamily(tx, family, next);
+      } else if (family.defaultBabyId === id) {
+        await this.syncLegacyFamily(tx, family, updated);
+      }
+      return this.babyView(updated);
+    });
+  }
+  async archiveBaby(u: string, f: string, id: string) {
+    const baby = await this.babies(u, f);
+    const current = baby.find((b) => b.id === id);
+    if (!current) fail(404, "BABY_NOT_FOUND", "宝宝不存在");
+    return this.updateBaby(u, f, id, {
+      name: current.name,
+      birthDate: current.birthDate,
+      defaultFormulaMl: current.defaultFormulaMl,
+      archived: true,
     });
   }
   async members(u: string, f: string) {
@@ -300,10 +523,14 @@ export class CareService {
             : "")
       : "原照护成员";
   }
-  async recordView(tx: Tx, r: CareRecord, u: string, f: Family) {
-    const item = r.itemId
-      ? await tx.careItem.findUnique({ where: { id: r.itemId } })
-      : null;
+  recordViewWithMeta(
+    r: CareRecord,
+    u: string,
+    f: Family,
+    itemName: string,
+    creator: string,
+    modifier: string,
+  ) {
     const names: Record<string, string> = {
       formula_feed: "瓶喂",
       breast_feed: "亲喂",
@@ -323,7 +550,7 @@ export class CareService {
             ? r.stoolAmount
             : r.type === "diaper_rash"
               ? r.rashState
-              : (item?.name ?? "");
+              : itemName;
     if (r.startAt && r.endAt)
       suffix = `${Math.round((r.endAt.getTime() - r.startAt.getTime()) / 60000)} 分钟`;
     return C.RecordView.parse({
@@ -331,12 +558,69 @@ export class CareService {
       occurredAt: r.occurredAt.toISOString(),
       startAt: r.startAt?.toISOString() ?? null,
       endAt: r.endAt?.toISOString() ?? null,
-      itemName: item?.name ?? "",
-      creator: await this.identity(tx, r.familyId, r.createdBy),
-      modifier: await this.identity(tx, r.familyId, r.lastModifiedBy),
+      itemName,
+      creator,
+      modifier,
       canEdit: !f.archivedAt && (u === f.ownerId || u === r.createdBy),
       summary: `${names[r.type]} ${suffix ?? ""}`,
     });
+  }
+  async recordView(tx: Tx, r: CareRecord, u: string, f: Family) {
+    const item = r.itemId
+      ? await tx.careItem.findUnique({ where: { id: r.itemId } })
+      : null;
+    return this.recordViewWithMeta(
+      r,
+      u,
+      f,
+      item?.name ?? "",
+      await this.identity(tx, r.familyId, r.createdBy),
+      await this.identity(tx, r.familyId, r.lastModifiedBy),
+    );
+  }
+  async recordViews(tx: Tx, rows: CareRecord[], u: string, f: Family) {
+    const itemIds = [
+      ...new Set(rows.flatMap((r) => (r.itemId ? [r.itemId] : []))),
+    ];
+    const userIds = [
+      ...new Set(rows.flatMap((r) => [r.createdBy, r.lastModifiedBy])),
+    ];
+    const [items, members] = await Promise.all([
+      itemIds.length
+        ? tx.careItem.findMany({
+            where: { familyId: f.id, id: { in: itemIds } },
+            select: { id: true, name: true },
+          })
+        : Promise.resolve([]),
+      tx.member.findMany({
+        where: { familyId: f.id, userId: { in: userIds } },
+        select: {
+          userId: true,
+          relationTag: true,
+          user: { select: { nickname: true } },
+        },
+      }),
+    ]);
+    const itemNames = new Map(items.map((item) => [item.id, item.name]));
+    const identities = new Map(
+      members.map((member) => [
+        member.userId,
+        member.user.nickname +
+          (member.relationTag && member.relationTag !== member.user.nickname
+            ? `（${member.relationTag}）`
+            : ""),
+      ]),
+    );
+    return rows.map((r) =>
+      this.recordViewWithMeta(
+        r,
+        u,
+        f,
+        r.itemId ? (itemNames.get(r.itemId) ?? "") : "",
+        identities.get(r.createdBy) ?? "原照护成员",
+        identities.get(r.lastModifiedBy) ?? "原照护成员",
+      ),
+    );
   }
   recordData(b: C.RecordBody) {
     return {
@@ -362,7 +646,7 @@ export class CareService {
       note: b.note,
     };
   }
-  async validateRecord(tx: Tx, f: string, b: C.RecordBody) {
+  async validateRecord(tx: Tx, f: string, babyId: string, b: C.RecordBody) {
     if (
       new Date(b.occurredAt) > this.clock.now() ||
       (b.endAt && new Date(b.endAt) > this.clock.now())
@@ -372,13 +656,14 @@ export class CareService {
       });
     if (["supplement", "care"].includes(b.type)) {
       const i = await tx.careItem.findFirst({
-        where: { id: b.itemId, familyId: f, category: b.type },
+        where: { id: b.itemId, familyId: f, babyId, category: b.type },
       });
       if (!i) fail(400, "REC_ITEM", "请选择当前家庭的有效项目");
     }
   }
   async records(u: string, f: string, q: z.infer<typeof C.RecordsQuery>) {
     const { family } = await access(db, u, f);
+    const baby = await this.selectedBaby(db, family, q.babyId);
     if (
       q.cursor &&
       !(await db.careRecord.findFirst({ where: { id: q.cursor, familyId: f } }))
@@ -387,6 +672,7 @@ export class CareService {
     const list = await db.careRecord.findMany({
       where: {
         familyId: f,
+        babyId: baby.id,
         deletedAt: null,
         ...(q.type ? { type: q.type } : {}),
         ...(q.date
@@ -405,9 +691,7 @@ export class CareService {
     const hasMore = list.length > q.limit;
     const rows = list.slice(0, q.limit);
     return {
-      records: await Promise.all(
-        rows.map((r) => this.recordView(db, r, u, family)),
-      ),
+      records: await this.recordViews(db, rows, u, family),
       nextCursor: hasMore ? rows.at(-1)!.id : null,
     };
   }
@@ -422,12 +706,15 @@ export class CareService {
   async saveRecord(u: string, f: string, b: C.RecordBody, id?: string) {
     return transaction(f, async (tx) => {
       const { family } = await access(tx, u, f, true);
-      await this.validateRecord(tx, f, b);
+      const baby = await this.selectedBaby(tx, family, b.babyId, true);
+      await this.validateRecord(tx, f, baby.id, b);
       if (id) {
         const old = await tx.careRecord.findFirst({
           where: { id, familyId: f, deletedAt: null },
         });
         if (!old) fail(404, "REC_NOT_FOUND", "记录不存在");
+        if (old.babyId !== baby.id)
+          fail(409, "BABY_CHANGED", "记录属于其他宝宝，请重新打开");
         if (old.createdBy !== u && family.ownerId !== u)
           fail(403, "REC_PERMISSION", "只能修改自己创建的记录");
         if (b.version !== old.version)
@@ -456,6 +743,8 @@ export class CareService {
         },
       });
       if (previous) {
+        if (previous.babyId !== baby.id)
+          fail(409, "BABY_CHANGED", "这次提交属于其他宝宝，请重新记录");
         const expected = this.recordData(b);
         const actual = Object.fromEntries(
           Object.keys(expected).map((k) => [
@@ -473,6 +762,7 @@ export class CareService {
           data: {
             ...this.recordData(b),
             familyId: f,
+            babyId: baby.id,
             createdBy: u,
             lastModifiedBy: u,
             intentId: b.intentId,
@@ -514,20 +804,61 @@ export class CareService {
       ),
     });
   }
-  async timers(u: string, f: string) {
-    const { family } = await access(db, u, f);
-    return Promise.all(
-      (
-        await db.timer.findMany({ where: { familyId: f, status: "active" } })
-      ).map((t) => this.timerView(db, t, u, family)),
+  async timerViews(tx: Tx, rows: Timer[], u: string, f: Family) {
+    const userIds = [...new Set([u, ...rows.map((t) => t.startedBy)])];
+    const members = await tx.member.findMany({
+      where: { familyId: f.id, userId: { in: userIds } },
+      select: {
+        userId: true,
+        relationTag: true,
+        user: { select: { nickname: true } },
+      },
+    });
+    const identities = new Map(
+      members.map((member) => [
+        member.userId,
+        member.user.nickname +
+          (member.relationTag && member.relationTag !== member.user.nickname
+            ? `（${member.relationTag}）`
+            : ""),
+      ]),
+    );
+    return rows.map((t) =>
+      C.TimerView.parse({
+        ...t,
+        startedAt: t.startedAt.toISOString(),
+        initiator: identities.get(t.startedBy) ?? "原照护成员",
+        currentOperator: identities.get(u) ?? "原照护成员",
+        canCancel: !f.archivedAt && (u === t.startedBy || u === f.ownerId),
+        elapsedSeconds: Math.max(
+          0,
+          Math.floor(
+            (this.clock.now().getTime() - t.startedAt.getTime()) / 1000,
+          ),
+        ),
+      }),
     );
   }
-  async startTimer(u: string, f: string, type: z.infer<typeof C.TimerType>) {
+  async timers(u: string, f: string, babyId?: string) {
+    const { family } = await access(db, u, f);
+    const baby = await this.selectedBaby(db, family, babyId);
+    const rows = await db.timer.findMany({
+      where: { familyId: f, babyId: baby.id, status: "active" },
+    });
+    return this.timerViews(db, rows, u, family);
+  }
+  async startTimer(
+    u: string,
+    f: string,
+    type: z.infer<typeof C.TimerType>,
+    babyId?: string,
+  ) {
     return transaction(f, async (tx) => {
       const { family } = await access(tx, u, f, true);
+      const baby = await this.selectedBaby(tx, family, babyId, true);
       if (
         await tx.timer.findFirst({
-          where: { familyId: f, type, status: "active" },
+          where: { familyId: f, babyId: baby.id, type, status: "active" },
         })
       )
         fail(409, "TIMER_ALREADY_ACTIVE", "已有进行中的计时");
@@ -536,6 +867,7 @@ export class CareService {
         await tx.timer.create({
           data: {
             familyId: f,
+            babyId: baby.id,
             type,
             startedBy: u,
             startedAt: this.clock.now(),
@@ -581,6 +913,7 @@ export class CareService {
       const r = await tx.careRecord.create({
         data: {
           familyId: f,
+          babyId: t.babyId,
           type: t.type,
           occurredAt: t.startedAt,
           startAt: t.startedAt,
@@ -598,28 +931,38 @@ export class CareService {
       return this.recordView(tx, r, u, family);
     });
   }
-  async items(u: string, f: string) {
-    await access(db, u, f);
+  async items(u: string, f: string, babyId?: string) {
+    const { family } = await access(db, u, f);
+    const baby = await this.selectedBaby(db, family, babyId);
     return db.careItem.findMany({
-      where: { familyId: f },
+      where: { familyId: f, babyId: baby.id },
       orderBy: [{ category: "desc" }, { name: "asc" }],
     });
   }
   async createItem(u: string, f: string, b: z.infer<typeof C.ItemInput>) {
     return transaction(f, async (tx) => {
-      await access(tx, u, f, true, true);
+      const { family } = await access(tx, u, f, true, true);
+      const baby = await this.selectedBaby(tx, family, b.babyId, true);
+      const { babyId: _ignored, ...fields } = b;
       return tx.careItem.upsert({
-        where: { familyId_category_name: { familyId: f, ...b } },
-        create: { familyId: f, ...b },
+        where: {
+          familyId_babyId_category_name: {
+            familyId: f,
+            babyId: baby.id,
+            ...fields,
+          },
+        },
+        create: { familyId: f, babyId: baby.id, ...fields },
         update: {},
       });
     });
   }
-  async plans(u: string, f: string) {
-    await access(db, u, f);
+  async plans(u: string, f: string, babyId?: string) {
+    const { family } = await access(db, u, f);
+    const baby = await this.selectedBaby(db, family, babyId);
     return (
       await db.reminderPlan.findMany({
-        where: { item: { familyId: f } },
+        where: { item: { familyId: f, babyId: baby.id } },
         include: { item: true },
       })
     ).map((p) => ({ ...p, name: p.item.name, category: p.item.category }));
@@ -631,9 +974,10 @@ export class CareService {
     b: z.infer<typeof C.PlanInput>,
   ) {
     return transaction(f, async (tx) => {
-      await access(tx, u, f, true, true);
+      const { family } = await access(tx, u, f, true, true);
       const item = await tx.careItem.findFirst({ where: { id, familyId: f } });
       if (!item) fail(404, "REM_ITEM", "项目不存在");
+      await this.selectedBaby(tx, family, item.babyId, true);
       const receivers = [...new Set(b.receivers)];
       if (
         (await tx.member.count({
@@ -670,14 +1014,15 @@ export class CareService {
       recordId: record?.id ?? null,
     };
   }
-  async todos(u: string, f: string) {
-    await access(db, u, f);
+  async todos(u: string, f: string, babyId?: string) {
+    const { family } = await access(db, u, f);
+    const baby = await this.selectedBaby(db, family, babyId);
     const date = day(this.clock.now());
     const ps = await db.reminderPlan.findMany({
       where: {
         enabled: true,
         weekdays: { has: weekday(date) },
-        item: { familyId: f },
+        item: { familyId: f, babyId: baby.id },
       },
       include: { item: true },
       orderBy: { time: "asc" },
@@ -700,11 +1045,12 @@ export class CareService {
     b: z.infer<typeof C.CheckInput>,
   ) {
     return transaction(f, async (tx) => {
-      await access(tx, u, f, true);
+      const { family } = await access(tx, u, f, true);
       if (b.date !== day(this.clock.now()))
         fail(400, "REM_TODAY", "只能操作北京时间当天的待办");
-      if (!(await tx.careItem.findFirst({ where: { id, familyId: f } })))
-        fail(404, "REM_ITEM", "项目不存在");
+      const item = await tx.careItem.findFirst({ where: { id, familyId: f } });
+      if (!item) fail(404, "REM_ITEM", "项目不存在");
+      await this.selectedBaby(tx, family, item.babyId, true);
       if (b.completed)
         await tx.manualCheck.upsert({
           where: { itemId_date: { itemId: id, date: b.date } },
@@ -744,7 +1090,12 @@ export class CareService {
     });
   }
   async stats(u: string, f: string, q: z.infer<typeof C.StatsQuery>) {
-    const family = await this.family(u, f);
+    const { family: rawFamily } = await access(db, u, f);
+    const baby = await this.selectedBaby(db, rawFamily, q.babyId);
+    const pref = await db.preference.findUnique({
+      where: { familyId_userId: { familyId: f, userId: u } },
+      select: { mode: true },
+    });
     const start =
       q.period === "week" ? addDays(q.date, 1 - weekday(q.date)) : q.date;
     const end = addDays(start, q.period === "week" ? 6 : 0);
@@ -761,6 +1112,7 @@ export class CareService {
     const rs = await db.careRecord.findMany({
       where: {
         familyId: f,
+        babyId: baby.id,
         deletedAt: null,
         OR: [
           {
@@ -776,6 +1128,14 @@ export class CareService {
             endAt: { gte: startOfDay(start) },
           },
         ],
+      },
+      select: {
+        id: true,
+        type: true,
+        occurredAt: true,
+        startAt: true,
+        endAt: true,
+        amountMl: true,
       },
     });
     for (const r of rs)
@@ -812,14 +1172,219 @@ export class CareService {
         breastMinutes: 0,
       },
     );
-    return { start, end, mode: family.mode, days, total };
+    const formulaRecords =
+      q.period === "day"
+        ? rs
+            .filter((r) => r.type === "formula_feed" && r.amountMl !== null)
+            .map((r) => ({
+              id: r.id,
+              occurredAt: r.occurredAt.toISOString(),
+              amountMl: r.amountMl!,
+            }))
+            .sort(
+              (a, b) =>
+                a.occurredAt.localeCompare(b.occurredAt) ||
+                a.id.localeCompare(b.id),
+            )
+        : [];
+    return {
+      start,
+      end,
+      mode: pref?.mode ?? "formula_only",
+      baby: this.babyView(baby),
+      days,
+      total,
+      formulaRecords,
+    };
   }
-  async home(u: string, f: string) {
+  async insights(u: string, f: string, q: z.infer<typeof C.InsightQuery>) {
+    const { family: rawFamily } = await access(db, u, f);
+    const baby = await this.selectedBaby(db, rawFamily, q.babyId);
+    const start = addDays(q.endDate, 1 - q.window);
+    const previousStart = addDays(start, -q.window);
+    const previousEnd = addDays(start, -1);
+    const rows = await db.careRecord.findMany({
+      where: {
+        familyId: f,
+        babyId: baby.id,
+        deletedAt: null,
+        OR: [
+          {
+            type: "formula_feed",
+            occurredAt: {
+              gte: startOfDay(previousStart),
+              lt: startOfDay(addDays(q.endDate, 1)),
+            },
+          },
+          {
+            type: "breast_feed",
+            startAt: { lt: startOfDay(addDays(q.endDate, 1)) },
+            endAt: { gte: startOfDay(previousStart) },
+          },
+        ],
+      },
+      select: {
+        id: true,
+        type: true,
+        occurredAt: true,
+        startAt: true,
+        endAt: true,
+        amountMl: true,
+      },
+      orderBy: { occurredAt: "asc" },
+    });
+    const aggregate = (from: string, to: string) => {
+      const days = Array.from({ length: q.window }, (_, i) => ({
+        date: addDays(from, i),
+        formulaMl: 0,
+        formulaCount: 0,
+        breastCount: 0,
+        breastMinutes: 0,
+      }));
+      for (const r of rows)
+        for (const d of days) {
+          if (r.type === "formula_feed" && day(r.occurredAt) === d.date) {
+            d.formulaMl += r.amountMl ?? 0;
+            d.formulaCount++;
+          }
+          if (r.type === "breast_feed" && r.startAt && r.endAt) {
+            if (day(r.startAt) === d.date) d.breastCount++;
+            d.breastMinutes +=
+              Math.max(
+                0,
+                Math.min(
+                  r.endAt.getTime(),
+                  startOfDay(addDays(d.date, 1)).getTime(),
+                ) - Math.max(r.startAt.getTime(), startOfDay(d.date).getTime()),
+              ) / 60000;
+          }
+        }
+      return days;
+    };
+    const current = aggregate(start, q.endDate);
+    const previous = aggregate(previousStart, previousEnd);
+    const currentRows = rows.filter((r) => {
+      const at = r.type === "breast_feed" ? r.startAt : r.occurredAt;
+      return at ? day(at) >= start && day(at) <= q.endDate : false;
+    });
+    const currentFormula = currentRows.filter(
+      (r) => r.type === "formula_feed" && r.amountMl !== null,
+    );
+    const currentBreast = currentRows.filter(
+      (r) => r.type === "breast_feed" && r.startAt && r.endAt,
+    );
+    const totals = current.reduce(
+      (a, d) => ({
+        formulaMl: a.formulaMl + d.formulaMl,
+        formulaCount: a.formulaCount + d.formulaCount,
+        breastCount: a.breastCount + d.breastCount,
+        breastMinutes: a.breastMinutes + d.breastMinutes,
+      }),
+      { formulaMl: 0, formulaCount: 0, breastCount: 0, breastMinutes: 0 },
+    );
+    const previousTotals = previous.reduce(
+      (a, d) => ({
+        formulaMl: a.formulaMl + d.formulaMl,
+        formulaCount: a.formulaCount + d.formulaCount,
+        breastCount: a.breastCount + d.breastCount,
+        breastMinutes: a.breastMinutes + d.breastMinutes,
+      }),
+      { formulaMl: 0, formulaCount: 0, breastCount: 0, breastMinutes: 0 },
+    );
+    const events = currentRows
+      .map((r) => (r.type === "breast_feed" ? r.startAt : r.occurredAt))
+      .filter((v): v is Date => !!v)
+      .sort((a, b) => a.getTime() - b.getTime());
+    const intervals = events
+      .slice(1)
+      .map((at, i) => Math.round((at.getTime() - events[i]!.getTime()) / 60000))
+      .filter((v) => v > 0);
+    const amounts = currentFormula
+      .map((r) => r.amountMl!)
+      .sort((a, b) => a - b);
+    const medianFormulaMl = amounts.length
+      ? amounts[Math.floor((amounts.length - 1) / 2)]!
+      : null;
+    const periodCounts = new Map<string, number>([
+      ["凌晨 00:00–06:00", 0],
+      ["上午 06:00–12:00", 0],
+      ["下午 12:00–18:00", 0],
+      ["晚上 18:00–24:00", 0],
+    ]);
+    for (const r of currentRows) {
+      const at = r.type === "breast_feed" ? r.startAt : r.occurredAt;
+      if (!at) continue;
+      const hour = Number(localTime(at).slice(0, 2));
+      const key =
+        hour < 6
+          ? "凌晨 00:00–06:00"
+          : hour < 12
+            ? "上午 06:00–12:00"
+            : hour < 18
+              ? "下午 12:00–18:00"
+              : "晚上 18:00–24:00";
+      periodCounts.set(key, (periodCounts.get(key) ?? 0) + 1);
+    }
+    const activeDays = current.filter(
+      (d) => d.formulaCount + d.breastCount > 0 || d.breastMinutes > 0,
+    ).length;
+    const feedingEvents = currentFormula.length + currentBreast.length;
+    const percent = (now: number, before: number) =>
+      before ? Math.round(((now - before) / before) * 100) : null;
+    const summary =
+      activeDays < 3 || feedingEvents < 5
+        ? null
+        : `近${q.window}天记录了${feedingEvents}次喂养，活动${activeDays}天；奶粉总量较上一周期${percent(totals.formulaMl, previousTotals.formulaMl) === null ? "暂无可比数据" : `${Math.abs(percent(totals.formulaMl, previousTotals.formulaMl)!)}%${percent(totals.formulaMl, previousTotals.formulaMl)! >= 0 ? "增加" : "减少"}`}。`;
+    return C.InsightResponse.parse({
+      baby: this.babyView(baby),
+      start,
+      end: q.endDate,
+      window: q.window,
+      activeDays,
+      feedingEvents,
+      totals: {
+        formulaMl: totals.formulaMl,
+        formulaCount: totals.formulaCount,
+        breastCount: totals.breastCount,
+        breastMinutes: Math.round(totals.breastMinutes),
+      },
+      daily: current,
+      rhythm: {
+        averageIntervalMinutes: intervals.length
+          ? Math.round(intervals.reduce((a, b) => a + b, 0) / intervals.length)
+          : null,
+        medianFormulaMl,
+        periods: [...periodCounts.entries()].map(([period, count]) => ({
+          period,
+          count,
+        })),
+      },
+      comparison: {
+        previousFormulaMl: previousTotals.formulaMl,
+        previousFormulaCount: previousTotals.formulaCount,
+        formulaMlDeltaPercent: percent(
+          totals.formulaMl,
+          previousTotals.formulaMl,
+        ),
+        formulaCountDeltaPercent: percent(
+          totals.formulaCount,
+          previousTotals.formulaCount,
+        ),
+      },
+      summary,
+    });
+  }
+  async home(u: string, f: string, babyId?: string) {
+    const { family } = await access(db, u, f);
+    const baby = await this.selectedBaby(db, family, babyId);
+    const selectedId = baby.id;
     return {
       family: await this.family(u, f),
-      timers: await this.timers(u, f),
-      todos: await this.todos(u, f),
-      recent: (await this.records(u, f, { limit: 5 })).records,
+      baby: this.babyView(baby),
+      timers: await this.timers(u, f, selectedId),
+      todos: await this.todos(u, f, selectedId),
+      recent: (await this.records(u, f, { limit: 5, babyId: selectedId }))
+        .records,
       today: day(this.clock.now()),
     };
   }

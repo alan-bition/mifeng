@@ -16,6 +16,7 @@ Frontend/**/*.js
 *.tmp
 *.swp
 Frontend/.git/
+Frontend/project.private.config.json
 
 # Generated reports and design artifacts
 /docs/

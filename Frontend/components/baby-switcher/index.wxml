@@ -1,0 +1,6 @@
+<view wx:if="{{babies.length}}" class="baby-switcher">
+  <view class="secondary">当前宝宝</view>
+  <picker range="{{labels}}" value="{{index}}" bindchange="change">
+    <view class="baby-picker-value">{{labels[index]}} <text class="baby-picker-arrow">⌄</text></view>
+  </picker>
+</view>

@@ -4,10 +4,24 @@ vi.mock("../../Frontend/services/api", () => ({ familyRequest: api }));
 vi.mock("../../Frontend/utils/page", () => ({
   style: () => "",
   today: () => "2026-09-21",
+  formatTime: (iso: string) => {
+    const date = new Date(new Date(iso).getTime() + 8 * 3600000);
+    return `${date.toISOString().slice(0, 10)} ${date.toISOString().slice(11, 16)}`;
+  },
   errorText: (e: Error) => e.message,
 }));
 interface StatsPage {
-  data: { date: string; stats: unknown; error: string };
+  data: {
+    date: string;
+    stats: unknown;
+    feedingSlots: Array<{
+      id: string;
+      time: string;
+      amountMl: number;
+      barWidth: string;
+    }>;
+    error: string;
+  };
   refreshGeneration: number;
   refresh(): Promise<void>;
   setData(value: Partial<StatsPage["data"]>): void;
@@ -48,4 +62,39 @@ it("STAT-01: 日期切换后旧请求成功或失败均不覆盖新统计", asyn
     expect(page.data.stats).toEqual({ date: "2026-09-22" });
     expect(page.data.error).toBe("");
   }
+});
+
+it("STAT-05: 每日多笔奶粉记录分别显示时间、毫升数和比例条", async () => {
+  api.mockResolvedValueOnce({
+    total: { formulaMl: 260, formulaCount: 2, breastMinutes: 0 },
+    formulaRecords: [
+      {
+        id: "11111111-1111-4111-8111-111111111111",
+        occurredAt: "2026-09-21T00:30:00.000Z",
+        amountMl: 140,
+      },
+      {
+        id: "22222222-2222-4222-8222-222222222222",
+        occurredAt: "2026-09-21T02:30:00.000Z",
+        amountMl: 120,
+      },
+    ],
+  });
+
+  await page.refresh();
+
+  expect(page.data.feedingSlots).toEqual([
+    {
+      id: "11111111-1111-4111-8111-111111111111",
+      time: "08:30",
+      amountMl: 140,
+      barWidth: "100%",
+    },
+    {
+      id: "22222222-2222-4222-8222-222222222222",
+      time: "10:30",
+      amountMl: 120,
+      barWidth: "86%",
+    },
+  ]);
 });

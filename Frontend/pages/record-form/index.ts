@@ -62,6 +62,7 @@ Page({
     rashOptions: ["有", "无", "未标记"],
   },
   unsubscribe: null as (() => void) | null,
+  draftTimer: undefined as ReturnType<typeof setTimeout> | undefined,
   onShow() {
     this.setData({
       uiStyle: style(),
@@ -71,15 +72,17 @@ Page({
       this.unsubscribe = realtime.subscribe(() => this.refreshTimer());
   },
   onHide() {
+    this.persist(true);
     this.unsubscribe?.();
     this.unsubscribe = null;
   },
   onUnload() {
+    this.persist(true);
     this.unsubscribe?.();
   },
   async onLoad(q) {
     if (!(await guard())) return;
-    if (state.family?.archived) {
+    if (state.family?.archived || state.baby?.archived) {
       wx.navigateBack();
       return;
     }
@@ -104,7 +107,9 @@ Page({
       manual: !!q.id,
       form: {
         ...initial(),
-        amount: String(state.family?.defaultFormulaMl ?? 120),
+        amount: String(
+          state.baby?.defaultFormulaMl ?? state.family?.defaultFormulaMl ?? 120,
+        ),
         itemId: q.itemId ?? "",
       },
       rashOptions:
@@ -160,11 +165,17 @@ Page({
       this.setData({ error: errorText(e) });
     }
   },
-  persist() {
-    wx.setStorageSync(
-      state.draftKey(this.data.type + this.data.id),
-      this.data.form,
-    );
+  persist(immediate = false) {
+    if (this.draftTimer) clearTimeout(this.draftTimer);
+    const save = () => {
+      this.draftTimer = undefined;
+      wx.setStorageSync(
+        state.draftKey(this.data.type + this.data.id),
+        this.data.form,
+      );
+    };
+    if (immediate) save();
+    else this.draftTimer = setTimeout(save, 250);
   },
   input(e: Event) {
     const field = data(e, "field");
@@ -198,7 +209,10 @@ Page({
   },
   async start() {
     try {
-      await familyRequest("/timers", "POST", { type: this.data.type });
+      await familyRequest("/timers", "POST", {
+        type: this.data.type,
+        babyId: state.baby?.id,
+      });
       await this.refreshTimer();
     } catch (e) {
       await showError(e);
@@ -226,10 +240,11 @@ Page({
       this.setData({ fieldErrors: errors });
       return;
     }
-    this.persist();
+    this.persist(true);
     this.setData({ busy: true, error: "", fieldErrors: {} });
     try {
       const body: RecordBody = {
+        babyId: state.baby?.id,
         type: this.data.type as RecordBody["type"],
         occurredAt: `${f.date}T${f.time}:00+08:00`,
         note: f.note,

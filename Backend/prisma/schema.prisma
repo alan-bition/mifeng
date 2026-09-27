@@ -22,6 +22,7 @@ model Session {
   tokenHash String @unique
   expiresAt DateTime @db.Timestamptz(3)
   revoked Boolean @default(false)
+  @@index([expiresAt,revoked])
 }
 model Family {
   id String @id @default(uuid())
@@ -29,18 +30,37 @@ model Family {
   babyName String
   birthDate String
   defaultFormulaMl Int
+  defaultBabyId String?
   creatorId String
   ownerId String
   creationIntent String @unique
   archivedAt DateTime? @db.Timestamptz(3)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   members Member[]
+  babies Baby[] @relation("FamilyBabies")
+  defaultBaby Baby? @relation("FamilyDefaultBaby", fields:[defaultBabyId], references:[id])
   records CareRecord[]
   timers Timer[]
   items CareItem[]
   invites Invite[]
   prefs Preference[]
   ownership OwnershipChange[]
+}
+model Baby {
+  id String @id @default(uuid())
+  familyId String
+  family Family @relation("FamilyBabies", fields:[familyId], references:[id])
+  name String
+  birthDate String
+  defaultFormulaMl Int
+  creationIntent String? @unique
+  archivedAt DateTime? @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  records CareRecord[]
+  timers Timer[]
+  items CareItem[]
+  defaultForFamilies Family[] @relation("FamilyDefaultBaby")
+  @@index([familyId, archivedAt])
 }
 model Member {
   id String @id @default(uuid())
@@ -56,6 +76,8 @@ model Member {
   sendOutcome String @default("sent")
   joinedAt DateTime @default(now()) @db.Timestamptz(3)
   @@unique([familyId,userId])
+  @@index([userId,status])
+  @@index([familyId,status])
 }
 model OwnershipChange {
   id String @id @default(uuid())
@@ -74,11 +96,14 @@ model Invite {
   status String @default("pending")
   usedBy String?
   createdBy String
+  @@index([familyId,status,expiresAt])
 }
 model CareItem {
   id String @id @default(uuid())
   familyId String
   family Family @relation(fields:[familyId],references:[id])
+  babyId String
+  baby Baby @relation(fields:[babyId],references:[id])
   category String
   name String
   preset Boolean @default(false)
@@ -86,12 +111,15 @@ model CareItem {
   plan ReminderPlan?
   checks ManualCheck[]
   rounds ReminderRound[]
-  @@unique([familyId,category,name])
+  @@unique([familyId,babyId,category,name])
+  @@index([familyId,babyId])
 }
 model CareRecord {
   id String @id @default(uuid())
   familyId String
   family Family @relation(fields:[familyId],references:[id])
+  babyId String
+  baby Baby @relation(fields:[babyId],references:[id])
   type String
   occurredAt DateTime @db.Timestamptz(3)
   startAt DateTime? @db.Timestamptz(3)
@@ -111,19 +139,22 @@ model CareRecord {
   deletedAt DateTime? @db.Timestamptz(3)
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   @@unique([familyId,createdBy,intentId])
-  @@index([familyId,occurredAt])
+  @@index([familyId,babyId,occurredAt])
+  @@index([familyId,babyId,deletedAt,occurredAt])
 }
 model Timer {
   id String @id @default(uuid())
   familyId String
   family Family @relation(fields:[familyId],references:[id])
+  babyId String
+  baby Baby @relation(fields:[babyId],references:[id])
   type String
   startedBy String
   startedAt DateTime @db.Timestamptz(3)
   status String @default("active")
   version Int @default(1)
   recordId String?
-  @@index([familyId,status])
+  @@index([familyId,babyId,status])
 }
 model Preference {
   id String @id @default(uuid())

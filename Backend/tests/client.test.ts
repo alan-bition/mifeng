@@ -2,6 +2,7 @@
 import { beforeEach, it, expect, vi } from "vitest";
 import { state } from "../../Frontend/services/session";
 import { request, ApiError } from "../../Frontend/services/api";
+import { entry } from "../../Frontend/services/entry";
 import type { Family } from "../src/contracts";
 const storage = new Map<string, unknown>();
 type RequestMock = {
@@ -29,6 +30,7 @@ const f = (id: string) =>
     mode: "formula_only",
   }) as Family;
 beforeEach(() => {
+  entry.enter(1001);
   storage.clear();
   pending = undefined;
   aborted = 0;
@@ -51,6 +53,25 @@ beforeEach(() => {
   });
   state.logout();
 });
+
+it("SHARE-08: 朋友圈中拒绝业务请求且不会跳转登录", async () => {
+  entry.enter(1154);
+  await expect(request("/families")).rejects.toMatchObject({ code: "STALE" });
+  expect(pending).toBeUndefined();
+});
+
+it("SHARE-09: 进入朋友圈后忽略在途请求的鉴权失败", async () => {
+  const response = request("/families");
+  entry.enter(1154);
+  pending?.success?.({
+    statusCode: 401,
+    data: { message: "会话过期" },
+    header: {},
+    cookies: [],
+    errMsg: "request:ok",
+  });
+  await expect(response).rejects.toMatchObject({ code: "STALE" });
+});
 it("SAFE-04: 冷启动后同一用户重新授权保留原家庭业务草稿，切换家庭丢弃", () => {
   state.login("fictional-business-session", { id: "user-a", nickname: "妈妈" });
   state.select(f("family-a"));
@@ -65,6 +86,19 @@ it("SAFE-04: 冷启动后同一用户重新授权保留原家庭业务草稿，�
   expect(storage.has(key)).toBe(false);
   state.select(f("family-a"));
   expect(storage.has(key)).toBe(false);
+});
+it("SAFE-04: 切换本地与线上 API 时不复用旧会话", () => {
+  storage.set("mifeng.session", {
+    token: "previous-environment-session",
+    user: { id: "user-a", nickname: "妈妈" },
+  });
+  // The production build points at the configured API. Seed a session from
+  // the opposite environment so restore() must discard it regardless of the
+  // current build target.
+  storage.set("mifeng.session.target", "http://127.0.0.1:4319/api");
+  state.restore();
+  expect(state.token).toBe("");
+  expect(storage.has("mifeng.session")).toBe(false);
 });
 it("SAFE-04: 首次设置草稿绑定身份，不自动沿用给另一个用户", () => {
   state.login("session-a", { id: "user-a", nickname: "妈妈" });

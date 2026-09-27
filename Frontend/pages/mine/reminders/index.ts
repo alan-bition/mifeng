@@ -9,7 +9,7 @@ import {
   data,
   type Event,
 } from "../../../utils/page";
-import type { PlanDto, ItemDto, MemberDto } from "../../../typings/api";
+import type { Family, PlanDto, ItemDto, MemberDto } from "../../../typings/api";
 Page({
   data: {
     large: wx.getAppBaseInfo().fontSizeSetting >= 25,
@@ -18,6 +18,9 @@ Page({
     members: [] as MemberDto[],
     owner: false,
     archived: false,
+    stateBabyArchived: false,
+    babies: [] as Family["babies"],
+    currentBabyId: "",
     editing: "",
     selectedName: "",
     enabled: true,
@@ -38,6 +41,8 @@ Page({
     error: "",
     fields: {} as Record<string, string>,
     busy: false,
+    subscriptionBusy: false,
+    subscribed: false,
     uiStyle: style(),
   },
   async onShow() {
@@ -58,13 +63,31 @@ Page({
         plans,
         items,
         members,
+        subscribed: !!members.find((m) => m.userId === state.user?.id)
+          ?.subscribed,
         owner: state.family?.ownerId === state.user?.id,
         archived: !!state.family?.archived,
+        stateBabyArchived: !!state.baby?.archived,
+        babies: state.family?.babies ?? [],
+        currentBabyId: state.baby?.id ?? "",
         error: "",
       });
     } catch (e) {
       this.setData({ error: errorText(e) });
     }
+  },
+  babyChange(e: Event) {
+    const id = String(
+      (e as unknown as { detail?: { id?: string } }).detail?.id ?? "",
+    );
+    if (!id || !state.selectBaby(id)) return;
+    this.setData({
+      plans: [],
+      items: [],
+      currentBabyId: id,
+      stateBabyArchived: !!state.baby?.archived,
+    });
+    void this.refresh();
   },
   edit(e: Event) {
     const id = data(e, "id");
@@ -107,6 +130,7 @@ Page({
     this.setData({ editing: "" });
   },
   async save() {
+    if (this.data.archived || this.data.stateBabyArchived) return;
     const fields: Record<string, string> = {};
     if (!this.data.weekdays.length) fields.weekdays = "请至少选择一个星期";
     if (!this.data.receivers.length)
@@ -130,16 +154,33 @@ Page({
     }
   },
   async authorize() {
+    if (this.data.archived || this.data.stateBabyArchived) return;
+    if (this.data.subscriptionBusy) return;
+    if (this.data.subscribed) {
+      await wx.showToast({ title: "已授权接收提醒", icon: "none" });
+      return;
+    }
+    this.setData({ subscriptionBusy: true, error: "" });
     try {
+      const granted = await subscribe();
+      if (!granted) {
+        this.setData({ error: "你暂未开启订阅提醒，可稍后再次尝试" });
+        return;
+      }
       await familyRequest("/subscription", "PUT", {
-        subscribed: await subscribe(),
+        subscribed: true,
       });
       await this.refresh();
+      await wx.showToast({ title: "已开启订阅提醒", icon: "success" });
     } catch (e) {
       this.setData({ error: errorText(e) });
+    } finally {
+      this.setData({ subscriptionBusy: false });
     }
   },
   async add() {
+    if (this.data.archived || this.data.stateBabyArchived || !this.data.owner)
+      return;
     try {
       const r = await wx.showActionSheet({
         itemList: ["自定义补剂", "自定义护理"],

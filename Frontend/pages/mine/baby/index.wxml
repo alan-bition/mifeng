@@ -1,1 +1,55 @@
-<view class="page {{large ? 'large' : ''}}" style="{{uiStyle}}"><view wx:if="{{readonly}}" class="readonly">当前仅可查看，家庭所有者可修改宝宝信息</view><view wx:if="{{error}}" class="error">{{error}}</view><view class="card"><view class="field"><label class="label">家庭名称</label><input class="input" disabled="{{readonly}}" value="{{name}}" data-field="name" bindinput="input"/><view wx:if="{{fieldErrors.name}}" class="field-error">{{fieldErrors.name}}</view></view><view class="field"><label class="label">宝宝昵称</label><input class="input" disabled="{{readonly}}" value="{{babyName}}" data-field="babyName" bindinput="input"/><view wx:if="{{fieldErrors.babyName}}" class="field-error">{{fieldErrors.babyName}}</view></view><view class="field"><view class="label">出生日期</view><picker mode="date" value="{{birthDate}}" end="{{maxDate}}" data-field="birthDate" bindchange="input" disabled="{{readonly}}"><view class="input">{{birthDate}}</view></picker><view wx:if="{{fieldErrors.birthDate}}" class="field-error">{{fieldErrors.birthDate}}</view></view><view class="field"><label class="label">常用奶量（毫升）</label><input class="input" type="number" disabled="{{readonly}}" value="{{amount}}" data-field="amount" bindinput="input"/><view wx:if="{{fieldErrors.amount}}" class="field-error">{{fieldErrors.amount}}</view><view class="hint">修改后只影响新增记录的默认值，历史记录保持不变。</view></view><button wx:if="{{!readonly}}" class="touch-target primary" bindtap="save" loading="{{busy}}" disabled="{{busy}}">保存设置</button></view></view>
+<view class="page {{large ? 'large' : ''}}" style="{{uiStyle}}">
+  <view class="page-title mb">宝宝档案</view>
+  <view wx:if="{{familyArchived}}" class="readonly">家庭已归档，仅可查看宝宝档案与历史记录</view>
+  <view wx:if="{{error}}" class="error" bindtap="refresh">{{error}} · 点击重试</view>
+  <view class="card">
+    <view class="baby-card-header">
+      <view class="baby-card-copy">
+        <view class="title">家庭里的宝宝</view>
+        <view class="secondary">每个宝宝的记录、计时、提醒和统计相互隔离</view>
+      </view>
+      <button wx:if="{{owner && !familyArchived && multiBabySupported}}" class="touch-target soft add-baby-button" bindtap="add">新增宝宝</button>
+    </view>
+    <view wx:if="{{!babies.length}}" class="empty">还没有宝宝档案</view>
+    <view wx:if="{{!multiBabySupported && babies.length}}" class="hint">当前服务器仅返回默认宝宝信息，多宝宝管理将在后端升级后开放。</view>
+    <view wx:for="{{babies}}" wx:key="id" class="baby-row line">
+      <view class="baby-info">
+        <view>
+          {{item.name}}
+          <text wx:if="{{multiBabySupported && item.id === currentBabyId}}" class="badge">当前</text>
+          <text wx:if="{{item.archived}}" class="badge">已归档</text>
+        </view>
+        <view class="secondary">{{item.birthDate}} · 常用 {{item.defaultFormulaMl}} 毫升 · {{item.age}}</view>
+      </view>
+      <view class="actions">
+        <button wx:if="{{owner && !familyArchived && multiBabySupported && !item.archived}}" class="touch-target text-button" data-id="{{item.id}}" bindtap="edit">编辑</button>
+        <button wx:if="{{owner && !familyArchived && multiBabySupported && !item.archived && babies.length > 1}}" class="touch-target text-button danger" data-id="{{item.id}}" bindtap="archive">归档</button>
+      </view>
+    </view>
+  </view>
+  <view wx:if="{{formOpen}}" class="card">
+    <view class="title mb">{{editing ? '编辑宝宝' : '新增宝宝'}}</view>
+    <view class="field">
+      <label class="label">宝宝昵称</label>
+      <input class="input" value="{{name}}" data-field="name" bindinput="input"/>
+      <view wx:if="{{fieldErrors.name}}" class="field-error">{{fieldErrors.name}}</view>
+    </view>
+    <view class="field">
+      <view class="label">出生日期</view>
+      <picker mode="date" value="{{birthDate}}" end="{{maxDate}}" data-field="birthDate" bindchange="input">
+        <view class="input">{{birthDate || '选择出生日期'}}</view>
+      </picker>
+      <view wx:if="{{fieldErrors.birthDate}}" class="field-error">{{fieldErrors.birthDate}}</view>
+    </view>
+    <view class="field">
+      <view class="label">常用奶量（毫升）</view>
+      <input class="input" type="number" value="{{amount}}" data-field="amount" bindinput="input"/>
+      <view wx:if="{{fieldErrors.amount}}" class="field-error">{{fieldErrors.amount}}</view>
+      <view class="hint">只影响该宝宝新增瓶喂记录的默认值，历史记录保持不变。</view>
+    </view>
+    <view class="actions">
+      <button class="touch-target outline" bindtap="close">取消</button>
+      <button class="touch-target primary" bindtap="save" loading="{{busy}}" disabled="{{busy}}">保存</button>
+    </view>
+  </view>
+</view>

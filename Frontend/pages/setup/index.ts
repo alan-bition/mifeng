@@ -6,6 +6,7 @@ import {
   data,
   errorText,
   today,
+  invalidateFamilyCache,
   type Event,
 } from "../../utils/page";
 import type { Family } from "../../typings/api";
@@ -83,6 +84,7 @@ Page({
         defaultFormulaMl: Number(this.data.amount),
         intentId: this.data.intentId,
       });
+      invalidateFamilyCache();
       state.select(family);
       wx.removeStorageSync(`mifeng.setup.${state.user?.id}`);
       wx.switchTab({ url: "/pages/home/index" });

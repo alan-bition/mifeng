@@ -6,9 +6,11 @@ import {
   confirm,
   go,
   data,
+  invalidateFamilyCache,
   type Event,
 } from "../../../utils/page";
 import type { Family, MemberDto } from "../../../typings/api";
+import { shareApp, SHARE_IMAGE } from "../../../services/share";
 type Invite = {
   id: string;
   code: string;
@@ -24,12 +26,15 @@ Page({
     canCreate: false,
     members: [] as MemberDto[],
     invites: [] as Invite[],
+    highlightInviteId: "",
     owner: false,
     userId: "",
     error: "",
     uiStyle: style(),
   },
   async onShow() {
+    wx.showShareMenu({ menus: ["shareAppMessage"], fail: () => undefined });
+    wx.hideShareMenu({ menus: ["shareTimeline"], fail: () => undefined });
     this.setData({
       uiStyle: style(),
       large: wx.getAppBaseInfo().fontSizeSetting >= 25,
@@ -57,10 +62,13 @@ Page({
         error: "",
       });
       if (family) {
-        const members = await familyRequest<MemberDto[]>("/members");
-        this.setData({ members });
-        if (this.data.owner)
-          this.setData({ invites: await familyRequest<Invite[]>("/invites") });
+        const [members, invites] = await Promise.all([
+          familyRequest<MemberDto[]>("/members"),
+          family.ownerId === state.user?.id
+            ? familyRequest<Invite[]>("/invites")
+            : Promise.resolve<Invite[]>([]),
+        ]);
+        this.setData({ members, invites });
       }
     } catch (e) {
       this.setData({ error: errorText(e) });
@@ -70,6 +78,8 @@ Page({
     const f = this.data.families.find((f) => f.id === data(e, "id"));
     if (!f) return;
     state.select(f);
+    invalidateFamilyCache();
+    this.setData({ highlightInviteId: "" });
     await this.refresh();
   },
   enter() {
@@ -80,17 +90,28 @@ Page({
   },
   async invite() {
     try {
-      await familyRequest("/invites", "POST");
+      const created = await familyRequest<Invite>("/invites", "POST");
+      this.setData({ highlightInviteId: created.id, error: "" });
       await this.refresh();
+      await wx.showToast({ title: "邀请已生成", icon: "success" });
     } catch (e) {
       this.setData({ error: errorText(e) });
     }
   },
   onShareAppMessage(e) {
-    const code = String(e.target?.dataset.code ?? "");
+    if (e.from !== "button") return shareApp();
+    const event = e as unknown as {
+      target?: { dataset?: { code?: string } };
+      currentTarget?: { dataset?: { code?: string } };
+    };
+    const code = String(
+      event.target?.dataset?.code ?? event.currentTarget?.dataset?.code ?? "",
+    );
+    if (!code) return shareApp();
     return {
       title: "邀请你一起照护宝宝",
-      path: "/pages/invite/index?invite=" + code,
+      path: "/pages/invite/index?invite=" + encodeURIComponent(code),
+      imageUrl: SHARE_IMAGE,
     };
   },
   async revoke(e: Event) {
@@ -157,6 +178,7 @@ Page({
       return;
     try {
       await familyRequest("/leave", "POST");
+      invalidateFamilyCache();
       state.select(null);
       await this.refresh();
     } catch (e) {
@@ -173,6 +195,7 @@ Page({
       return;
     try {
       await familyRequest("/archive", "POST");
+      invalidateFamilyCache();
       await this.refresh();
     } catch (e) {
       this.setData({ error: errorText(e) });

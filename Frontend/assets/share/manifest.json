@@ -1,0 +1,22 @@
+{
+  "source": "现有 assets/bee.png 彩色蜜蜂与代码绘制的暖绿背景、文案",
+  "authorization": "沿用用户提供品牌素材的项目使用授权；蜜蜂图案未重绘。",
+  "generator": "scripts/build-share-assets.mjs",
+  "containsUserData": false,
+  "assets": [
+    {
+      "file": "friends.png",
+      "width": 1000,
+      "height": 800,
+      "usage": "朋友分享及家庭邀请卡片封面",
+      "sha256": "d0d59bd2990367ef1bf7e3a91f09ff5e8b932eaee5cea64cd2b2763ea9645fae"
+    },
+    {
+      "file": "timeline.png",
+      "width": 800,
+      "height": 800,
+      "usage": "朋友圈分享封面",
+      "sha256": "dd20e3bfbb6a0ee3b515b551768dbdbac2bfafaa84b7c08f4d7859b99a24fb96"
+    }
+  ]
+}

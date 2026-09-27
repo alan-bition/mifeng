@@ -1,3 +1,5 @@
+import { entry } from "../../services/entry";
+import { preparePublicShare, publicShareHandlers } from "../../services/share";
 import { state } from "../../services/session";
 import { familyRequest, request } from "../../services/api";
 import {
@@ -11,7 +13,12 @@ import {
 } from "../../utils/page";
 import type { Family, PlanDto } from "../../typings/api";
 Page({
+  ...publicShareHandlers,
+  onLoad() {
+    this.setData({ singlePage: entry.singlePage });
+  },
   data: {
+    singlePage: true,
     large: wx.getAppBaseInfo().fontSizeSetting >= 25,
     user: "",
     error: "",
@@ -24,6 +31,7 @@ Page({
       uiStyle: style(),
       large: wx.getAppBaseInfo().fontSizeSetting >= 25,
     });
+    if (!preparePublicShare(this)) return;
     if (!(await guard())) return;
     this.setData({
       error: "",

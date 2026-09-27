@@ -3,8 +3,12 @@ import { request } from "../../services/api";
 import { authorization } from "../../services/wechat";
 import { style, errorText, go } from "../../utils/page";
 import type { Family } from "../../typings/api";
+import { entry } from "../../services/entry";
+import { preparePublicShare, publicShareHandlers } from "../../services/share";
 Page({
+  ...publicShareHandlers,
   data: {
+    singlePage: true,
     agreed: false,
     busy: false,
     error: "",
@@ -16,12 +20,19 @@ Page({
       uiStyle: style(),
       large: wx.getAppBaseInfo().fontSizeSetting >= 25,
     });
-  },
-  onLoad(q) {
-    if (q.invite) state.setInvite(q.invite);
+    if (!preparePublicShare(this)) return;
     if (state.token) void this.resume();
   },
+  onLoad(q) {
+    this.setData({ singlePage: entry.singlePage });
+    if (entry.singlePage) return;
+    if (q.share === "app") state.setInvite("");
+    else if (q.invite) state.setInvite(q.invite);
+  },
+  resuming: false,
   async resume() {
+    if (entry.singlePage || this.resuming) return;
+    this.resuming = true;
     try {
       if (state.invite) {
         await request("/invites/" + state.invite);
@@ -40,6 +51,8 @@ Page({
       else wx.redirectTo({ url: "/pages/mine/family/index" });
     } catch (e) {
       this.setData({ error: errorText(e) });
+    } finally {
+      this.resuming = false;
     }
   },
   agreement(e: WechatMiniprogram.CheckboxGroupChange) {
@@ -52,6 +65,7 @@ Page({
     go("/pages/legal/index?type=privacy");
   },
   async login() {
+    if (entry.singlePage) return;
     if (!this.data.agreed) {
       this.setData({ error: "请先阅读并同意用户协议和隐私政策" });
       return;

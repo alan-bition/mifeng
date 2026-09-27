@@ -1,5 +1,6 @@
 import { state } from "./session";
 import { API_BASE } from "./config";
+import { entry } from "./entry";
 export const BASE_URL = API_BASE;
 export class ApiError extends Error {
   constructor(
@@ -15,6 +16,9 @@ export function request<T>(
   method: "GET" | "POST" | "PUT" | "DELETE" = "GET",
   data?: unknown,
 ): Promise<T> {
+  // Timeline previews must never read authenticated business data or redirect.
+  if (entry.singlePage)
+    return Promise.reject(new ApiError("STALE", "朋友圈仅展示公开介绍"));
   const epoch = state.epoch;
   return new Promise((resolve, reject) => {
     let task: WechatMiniprogram.RequestTask | undefined;
@@ -25,7 +29,7 @@ export function request<T>(
       header: { Authorization: `Bearer ${state.token}` },
       timeout: 10000,
       success: (r) => {
-        if (epoch !== state.epoch) {
+        if (entry.singlePage || epoch !== state.epoch) {
           reject(new ApiError("STALE", "家庭已切换"));
           return;
         }
@@ -56,7 +60,7 @@ export function request<T>(
         );
       },
       fail: (error) => {
-        if (epoch !== state.epoch) {
+        if (entry.singlePage || epoch !== state.epoch) {
           reject(new ApiError("STALE", "家庭已切换"));
           return;
         }
@@ -99,15 +103,21 @@ export function familyRequest<T>(
 ) {
   if (!state.family)
     return Promise.reject(new ApiError("FAM_CONTEXT", "请先选择照护家庭"));
-  return request<T>(`/families/${state.family.id}${path}`, method, data).catch(
-    (e: unknown) => {
-      if (e instanceof ApiError && e.code === "FAM_ACCESS") {
-        state.select(null);
-        wx.reLaunch({ url: "/pages/mine/family/index" });
-      }
-      throw e;
-    },
-  );
+  const scopedPath =
+    state.baby && !path.includes("babyId=")
+      ? `${path}${path.includes("?") ? "&" : "?"}babyId=${encodeURIComponent(state.baby.id)}`
+      : path;
+  return request<T>(
+    `/families/${state.family.id}${scopedPath}`,
+    method,
+    data,
+  ).catch((e: unknown) => {
+    if (e instanceof ApiError && e.code === "FAM_ACCESS") {
+      state.select(null);
+      wx.reLaunch({ url: "/pages/mine/family/index" });
+    }
+    throw e;
+  });
 }
 export const intentId = () =>
   "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {

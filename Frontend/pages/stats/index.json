@@ -1,12 +1,12 @@
 {
   "navigationBarTitleText": "统计",
   "usingComponents": {
-    "record-timeline": "/components/record-timeline/index",
-    "choice-three": "/components/choice-three/index",
-    "todo-item": "/components/todo-item/index",
-    "confirm-dialog": "/components/confirm-dialog/index",
-    "segmented": "/components/segmented/index",
+    "baby-switcher": "/components/baby-switcher/index",
     "empty-state": "/components/empty-state/index",
-    "timer-card": "/components/timer-card/index"
+    "public-intro": "/components/public-intro/index",
+    "segmented": "/components/segmented/index"
+  },
+  "singlePage": {
+    "navigationBarFit": "squeezed"
   }
 }

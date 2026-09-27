@@ -32,4 +32,19 @@ for (const p of await files("Frontend"))
     for (const m of s.matchAll(/src="(\/assets\/[^"{}]+)"/g))
       await fs.access("Frontend" + m[1]);
   }
+const resourcePaths = (await files("Frontend/assets")).filter((p) =>
+  /\.(png|jpe?g|webp|gif|mp3|wav|m4a|ogg|aac)$/i.test(p),
+);
+const resourceBytes = await Promise.all(
+  resourcePaths.map(async (p) => (await fs.stat(p)).size),
+);
+const resourceLimit = 200 * 1024;
+assert.ok(
+  resourceBytes.every((bytes) => bytes <= resourceLimit),
+  "图片和音频资源单文件不得超过 200 KB",
+);
+assert.ok(
+  resourceBytes.reduce((total, bytes) => total + bytes, 0) <= resourceLimit,
+  "图片和音频资源总量不得超过 200 KB",
+);
 console.log("路由、四项原生导航、素材和源码边界检查通过。");

@@ -1,4 +1,4 @@
-/** Runtime settings for the uploaded mini-program build. */
+/** Runtime settings for the production-compatible WeChat build. */
 export const API_BASE = "https://bttlove.cn/api";
 export type WechatMode = "local" | "production";
 export const WECHAT_MODE: WechatMode = "production";

@@ -1,0 +1,23 @@
+<view class="page public-intro" style="{{uiStyle}}">
+  <view class="intro-hero">
+    <image class="intro-bee" src="/assets/bee.png" mode="aspectFit" aria-hidden="true"/>
+    <view class="intro-title">蜜蜂智囊团</view>
+    <view class="intro-tagline">随手记清楚，随时查得到</view>
+  <view class="intro-description">和家人一起，记下宝宝的每一天。<text class="intro-description-line">让日常照护有记录，也有默契。</text></view>
+  </view>
+  <view class="intro-features">
+    <view class="card intro-feature">
+      <image class="intro-icon" src="/assets/icons/notebook.png" aria-hidden="true"/>
+      <view class="intro-copy"><view class="title">日常记录</view><view class="secondary">喂养、睡眠、排便和护理，随手记录，随时回看。</view></view>
+    </view>
+    <view class="card intro-feature">
+      <image class="intro-icon" src="/assets/icons/heart-handshake.png" aria-hidden="true"/>
+      <view class="intro-copy"><view class="title">家庭协同</view><view class="secondary">邀请家人共同记录，照护交接更清楚。家庭记录仅向有权限的成员展示。</view></view>
+    </view>
+    <view class="card intro-feature">
+      <image class="intro-icon" src="/assets/icons/chart-bar.png" aria-hidden="true"/>
+      <view class="intro-copy"><view class="title">统计与提醒</view><view class="secondary">查看每日、每周喂养统计，按需设置照护提醒，主动订阅微信通知。</view></view>
+    </view>
+  </view>
+  <view class="secondary intro-note">记录生活，陪伴成长。本工具不提供医疗诊断或治疗建议。</view>
+</view>

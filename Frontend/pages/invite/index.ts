@@ -1,6 +1,6 @@
 import { state } from "../../services/session";
 import { request } from "../../services/api";
-import { style, errorText } from "../../utils/page";
+import { style, errorText, invalidateFamilyCache } from "../../utils/page";
 import type { Family } from "../../typings/api";
 Page({
   data: {
@@ -38,6 +38,7 @@ Page({
         "/invites/" + state.invite + "/join",
         "POST",
       );
+      invalidateFamilyCache();
       state.setInvite("");
       state.select(f);
       wx.switchTab({ url: "/pages/home/index" });

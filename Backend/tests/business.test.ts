@@ -672,14 +672,29 @@ describe("真实 PostgreSQL 与接口", () => {
       breastCount: 2,
       breastMinutes: 30,
     });
+    expect(stats.body.formulaRecords).toHaveLength(2);
+    expect(
+      stats.body.formulaRecords
+        .map((v: { amountMl: number }) => v.amountMl)
+        .sort((a: number, b: number) => a - b),
+    ).toEqual([100, 120]);
     const r = (
       await api.get(base() + "/records?type=formula_feed").set(auth(owner))
     ).body.records[0];
+    const remaining = stats.body.formulaRecords.filter(
+      (entry: { id: string }) => entry.id !== r.id,
+    );
     await api.delete(base() + "/records/" + String(r.id)).set(auth(owner));
     expect(
       (await api.get(base() + "/stats?date=2026-09-20").set(auth(owner))).body
         .total.formulaCount,
     ).toBe(1);
+    const afterDelete = await api
+      .get(base() + "/stats?date=2026-09-20")
+      .set(auth(owner));
+    expect(afterDelete.body.formulaRecords).toHaveLength(1);
+    expect(afterDelete.body.formulaRecords).toEqual(remaining);
+    expect(afterDelete.body.total.formulaMl).toBe(220 - r.amountMl);
   });
   it("STAT-02: 周日23:50至周一00:20拆分10/20分钟，次数只在开始日", async () => {
     await api
@@ -993,5 +1008,81 @@ describe("真实 PostgreSQL 与接口", () => {
       .send({ ...b, amountMl: 90 })
       .expect(409);
     expect(await db.careRecord.count()).toBe(1);
+  });
+  it("BABY-01 BABY-02 STAT-INS: 同一家庭宝宝资料、记录与趋势按宝宝隔离", async () => {
+    const first = (await api.get(base() + "/babies").set(auth(owner)))
+      .body as Array<{
+      id: string;
+    }>;
+    const created = await api
+      .post(base() + "/babies")
+      .set(auth(owner))
+      .send({
+        name: "二宝",
+        birthDate: "2026-09-01",
+        defaultFormulaMl: 90,
+        intentId: randomUUID(),
+      })
+      .expect(200);
+    const second = String(created.body.id);
+    expect(
+      (await api.get(base() + "/items?babyId=" + second).set(auth(owner))).body,
+    ).toHaveLength(4);
+    await api
+      .post(base() + "/records")
+      .set(auth(owner))
+      .send(record({ babyId: first[0]!.id, amountMl: 120 }))
+      .expect(200);
+    await api
+      .post(base() + "/records")
+      .set(auth(owner))
+      .send(record({ babyId: second, amountMl: 90 }))
+      .expect(200);
+    const firstStats = await api
+      .get(base() + "/stats?date=2026-09-20&babyId=" + first[0]!.id)
+      .set(auth(owner))
+      .expect(200);
+    const secondStats = await api
+      .get(base() + "/stats?date=2026-09-20&babyId=" + second)
+      .set(auth(owner))
+      .expect(200);
+    expect(firstStats.body.total.formulaMl).toBe(120);
+    expect(secondStats.body.total.formulaMl).toBe(90);
+    const insight = await api
+      .get(base() + "/insights?endDate=2026-09-20&window=7&babyId=" + second)
+      .set(auth(owner))
+      .expect(200);
+    expect(insight.body.baby.id).toBe(second);
+    expect(insight.body.totals.formulaMl).toBe(90);
+  });
+  it("BABY-03 BABY-04: 归档宝宝保留历史且拒绝写入，至少保留一个活动宝宝", async () => {
+    const created = await api
+      .post(base() + "/babies")
+      .set(auth(owner))
+      .send({
+        name: "待归档宝宝",
+        birthDate: "2026-09-01",
+        defaultFormulaMl: 90,
+        intentId: randomUUID(),
+      })
+      .expect(200);
+    const id = String(created.body.id);
+    await api
+      .post(base() + "/babies/" + id + "/archive")
+      .set(auth(owner))
+      .expect(200);
+    await api
+      .post(base() + "/records")
+      .set(auth(owner))
+      .send(record({ babyId: id }))
+      .expect(403);
+    expect(
+      (await api.get(base() + "/records?babyId=" + id).set(auth(owner))).body
+        .records,
+    ).toHaveLength(0);
+    const babies = (await api.get(base() + "/babies").set(auth(owner))).body;
+    expect(babies.find((b: { id: string }) => b.id === id).archived).toBe(true);
+    const active = babies.filter((b: { archived: boolean }) => !b.archived);
+    expect(active.length).toBeGreaterThanOrEqual(1);
   });
 });
