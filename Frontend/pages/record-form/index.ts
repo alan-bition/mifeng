@@ -61,6 +61,8 @@ type FormDraft = {
   submitted?: RecordBody;
   recordId?: string;
   timeSources?: TimeSources;
+  version?: number;
+  versionConflict?: boolean;
 };
 Page({
   data: {
@@ -271,6 +273,22 @@ Page({
             legacyTime: !q.id && !envelope?.timeSources,
             milkCaption: "已恢复草稿奶量",
             pending: this.draftStatus !== "draft",
+            ...(q.id
+              ? {
+                  version: envelope?.version ?? this.data.version,
+                  versionConflict:
+                    !!envelope?.versionConflict ||
+                    !Number.isInteger(envelope?.version) ||
+                    envelope?.version !== this.data.version,
+                  originalRecordId: q.id,
+                  error:
+                    !Number.isInteger(envelope?.version) ||
+                    envelope?.version !== this.data.version ||
+                    envelope?.versionConflict
+                      ? "编辑草稿需要核对最新记录。输入已保留，请核对后再保存。"
+                      : "",
+                }
+              : {}),
           });
         }
       }
@@ -320,6 +338,12 @@ Page({
         status: this.draftStatus,
         submitted: this.submitted,
         timeSources: { ...this.data.timeSources },
+        ...(this.data.id
+          ? {
+              version: this.data.version,
+              versionConflict: this.data.versionConflict,
+            }
+          : {}),
       };
       wx.setStorageSync(this.draftKey, draft);
     };
@@ -422,7 +446,8 @@ Page({
     this.setData({ busy: true });
     try {
       const record = await familyRequest<RecordDto>("/records/" + this.data.id);
-      if (this.disposed || state.epoch !== this.contextEpoch) return;
+      if (this.disposed || !this.visible || state.epoch !== this.contextEpoch)
+        return;
       const keep = data(e, "keep") === "true";
       const decision = await wx.showModal({
         title: "核对记录修改",
@@ -434,6 +459,7 @@ Page({
       if (
         !decision.confirm ||
         this.disposed ||
+        !this.visible ||
         state.epoch !== this.contextEpoch
       )
         return;
@@ -458,8 +484,19 @@ Page({
       this.setData({
         version: record.version,
         versionConflict: false,
+        originalRecordId: record.id,
+        originalTime: formatTime(record.occurredAt),
         error: "",
         pending: false,
+      });
+      this.syncMilk();
+      this.setData({
+        itemIndex: Math.max(
+          0,
+          this.data.items.findIndex(
+            (item) => item.id === this.data.form.itemId,
+          ),
+        ),
       });
       this.persist(true);
     } catch (error) {
@@ -688,6 +725,7 @@ Page({
         this.setData({
           pending: false,
           versionConflict: true,
+          originalRecordId: this.data.id,
           error: "记录已被其他成员修改。输入已保留，请核对最新记录后再保存。",
         });
         this.persist(true);
