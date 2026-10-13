@@ -1,0 +1,1 @@
+.date-heading{margin-top:16px;padding:8px 0;color:#68796f;font-size:calc(13px * var(--font-factor,1));font-weight:600}.date-heading:first-child{margin-top:0}

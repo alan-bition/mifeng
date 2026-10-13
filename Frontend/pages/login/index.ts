@@ -1,8 +1,12 @@
+import {
+  continueAfterLogin,
+  nicknameOnboardingKey,
+} from "../../services/login-flow";
+import type { User } from "../../services/session";
 import { state } from "../../services/session";
 import { request } from "../../services/api";
 import { authorization } from "../../services/wechat";
 import { style, errorText, go } from "../../utils/page";
-import type { Family } from "../../typings/api";
 import { entry } from "../../services/entry";
 import { preparePublicShare, publicShareHandlers } from "../../services/share";
 Page({
@@ -15,13 +19,23 @@ Page({
     uiStyle: style(),
     large: wx.getAppBaseInfo().fontSizeSetting >= 25,
   },
+  ready: false,
+  visible: false,
+  onReady() {
+    this.ready = true;
+    if (this.visible && state.token) void this.resume();
+  },
+  onHide() {
+    this.visible = false;
+  },
   onShow() {
+    this.visible = true;
     this.setData({
       uiStyle: style(),
       large: wx.getAppBaseInfo().fontSizeSetting >= 25,
     });
     if (!preparePublicShare(this)) return;
-    if (state.token) void this.resume();
+    if (this.ready && state.token) void this.resume();
   },
   onLoad(q) {
     this.setData({ singlePage: entry.singlePage });
@@ -31,24 +45,17 @@ Page({
   },
   resuming: false,
   async resume() {
-    if (entry.singlePage || this.resuming) return;
+    if (entry.singlePage || this.resuming || this.data.busy) return;
     this.resuming = true;
     try {
-      if (state.invite) {
-        await request("/invites/" + state.invite);
-        wx.redirectTo({ url: "/pages/invite/index" });
+      if (
+        state.user?.capabilities?.nicknameEdit &&
+        wx.getStorageSync(nicknameOnboardingKey())
+      ) {
+        await wx.redirectTo({ url: "/pages/nickname/index?first=1" });
         return;
       }
-      const result = await request<{ families: Family[] }>("/families");
-      const saved = wx.getStorageSync("mifeng.family." + state.user?.id);
-      const family =
-        result.families.find((f) => f.id === saved && !f.archived) ??
-        result.families.find((f) => !f.archived);
-      state.select(family ?? null);
-      if (family) wx.switchTab({ url: "/pages/home/index" });
-      else if (wx.getStorageSync(`mifeng.setup.${state.user?.id}`))
-        wx.redirectTo({ url: "/pages/setup/index" });
-      else wx.redirectTo({ url: "/pages/mine/family/index" });
+      await continueAfterLogin();
     } catch (e) {
       this.setData({ error: errorText(e) });
     } finally {
@@ -77,25 +84,15 @@ Page({
       const r = await request<{
         isNewUser: boolean;
         token: string;
-        user: { id: string; nickname: string };
+        user: User;
       }>("/auth/login", "POST", authorizationPayload);
       state.login(r.token, r.user);
-      if (state.invite) {
-        wx.redirectTo({ url: "/pages/invite/index" });
+      if (r.isNewUser && r.user.capabilities?.nicknameEdit) {
+        wx.setStorageSync(nicknameOnboardingKey(), true);
+        await wx.redirectTo({ url: "/pages/nickname/index?first=1" });
         return;
       }
-      const fs = await request<{ families: Family[] }>("/families");
-      const family =
-        fs.families.find((f) => f.id === state.family?.id && !f.archived) ??
-        fs.families.find((f) => !f.archived);
-      state.select(family ?? null);
-      if (family) wx.switchTab({ url: "/pages/home/index" });
-      else if (
-        r.isNewUser ||
-        wx.getStorageSync(`mifeng.setup.${state.user?.id}`)
-      )
-        wx.redirectTo({ url: "/pages/setup/index" });
-      else wx.redirectTo({ url: "/pages/mine/family/index" });
+      await continueAfterLogin(r.isNewUser);
     } catch (e) {
       this.setData({ error: errorText(e) });
     } finally {

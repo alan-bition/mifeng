@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "邀请加入"
+  "navigationBarTitleText": "邀请加入",
+  "usingComponents": {
+    "app-header": "/components/app-header/index"
+  }
 }

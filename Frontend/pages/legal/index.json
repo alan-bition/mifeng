@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "协议说明"
+  "navigationBarTitleText": "协议说明",
+  "usingComponents": {
+    "app-header": "/components/app-header/index"
+  }
 }

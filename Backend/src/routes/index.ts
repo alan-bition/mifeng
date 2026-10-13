@@ -1,7 +1,13 @@
 import { Router } from "express";
 import * as C from "../contracts";
 import { CareService } from "../services/care";
-import { authenticate, login, logout } from "../services/auth";
+import {
+  authenticate,
+  login,
+  logout,
+  userView,
+  updateNickname,
+} from "../services/auth";
 import type { Clock } from "../lib/clock";
 import type { WechatAdapter } from "../wechat/adapter";
 export function routes(clock: Clock, wechat: WechatAdapter) {
@@ -30,7 +36,15 @@ export function routes(clock: Clock, wechat: WechatAdapter) {
           break;
         }
         case "me":
-          result = user;
+          result = userView(user!);
+          break;
+        case "updateMe":
+        case "updateMeWechat":
+          result = await updateNickname(
+            user!,
+            C.NicknameInput.parse(b).nickname,
+            wechat,
+          );
           break;
         case "logout":
           result = await logout(token);
@@ -104,6 +118,14 @@ export function routes(clock: Clock, wechat: WechatAdapter) {
         case "records":
           result = await s.records(u, f, C.RecordsQuery.parse(q));
           break;
+        case "recordSubmission":
+          result = await s.recordSubmission(
+            u,
+            f,
+            p("intentId"),
+            C.BabyQuery.parse(q).babyId,
+          );
+          break;
         case "record":
           result = await s.record(u, f, p("recordId"));
           break;
@@ -158,6 +180,9 @@ export function routes(clock: Clock, wechat: WechatAdapter) {
           break;
         case "savePlan":
           result = await s.savePlan(u, f, p("itemId"), C.PlanInput.parse(b));
+          break;
+        case "deletePlan":
+          result = await s.deletePlan(u, f, p("itemId"));
           break;
         case "todos":
           result = await s.todos(u, f, C.BabyQuery.parse(q).babyId);

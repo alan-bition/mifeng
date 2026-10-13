@@ -2,6 +2,7 @@
   "navigationBarTitleText": "照护记录",
   "usingComponents": {
     "choice-three": "/components/choice-three/index",
-    "timer-card": "/components/timer-card/index"
+    "timer-card": "/components/timer-card/index",
+    "app-header": "/components/app-header/index"
   }
 }

@@ -798,6 +798,27 @@ page {
 .home-page {
   padding-top: 8px;
 }
+.guest-hero {
+  background: linear-gradient(145deg, #eff8f1 0%, #ffffff 72%);
+}
+.guest-brand {
+  justify-content: flex-start;
+  gap: 12px;
+}
+.guest-bee {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+}
+.guest-description {
+  margin: 20px 0 16px;
+  color: var(--color-text-secondary);
+  font-size: calc(13px * var(--font-factor, 1));
+  line-height: 1.6;
+}
+.guest-login {
+  width: 100%;
+}
 .login-brand > .bee {
   display: block;
   margin: 0 auto 22px;
@@ -859,3 +880,5 @@ page {
 .form-help {
   margin-top: 8px;
 }
+
+@import "./redesign.wxss";

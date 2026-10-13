@@ -63,6 +63,8 @@ Page({
     if (this.data.busy) return;
     this.persist();
     const errors: Record<string, string> = {};
+    if (!this.data.babyName.trim() || this.data.babyName.trim().length > 20)
+      errors.babyName = "请填写1–20字宝宝昵称";
     if (!this.data.birthDate || this.data.birthDate > today())
       errors.birthDate = "请选择不晚于今天的出生日期";
     if (
@@ -78,8 +80,8 @@ Page({
     this.setData({ busy: true, error: "", errors: {} });
     try {
       const family = await request<Family>("/families", "POST", {
-        name: this.data.name,
-        babyName: this.data.babyName,
+        name: `${this.data.babyName.trim()}的家`,
+        babyName: this.data.babyName.trim(),
         birthDate: this.data.birthDate,
         defaultFormulaMl: Number(this.data.amount),
         intentId: this.data.intentId,

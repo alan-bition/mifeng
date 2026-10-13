@@ -1,0 +1,36 @@
+.stats-period-tabs{margin-bottom:12px}
+/* Month-specific layout preserves existing daily and weekly cards. */
+.month-date-control{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin:16px 0 0}
+.month-date-control button{min-height:44px;min-width:44px;padding:8px 4px;font-size:calc(12px * var(--font-factor,1));white-space:nowrap;line-height:1.4}
+.month-date-control button[disabled]{opacity:.45;color:var(--color-text-secondary);background:transparent}
+.month-date-control picker{min-width:0}
+.month-date-control .month-picker{display:flex;flex-direction:column;gap:4px;justify-content:center;align-items:center;min-height:72px;padding:8px 4px;box-sizing:border-box;font-size:calc(14px * var(--font-factor,1))}
+.month-picker .secondary{font-size:calc(11px * var(--font-factor,1))}
+.month-load-status{min-height:44px;display:flex;align-items:center;font-size:calc(12px * var(--font-factor,1));line-height:1.6;margin:8px 0}
+.month-summary .number{font-size:calc(32px * var(--font-factor,1));line-height:1.25}
+.month-summary .mb{margin-bottom:4px}
+.month-summary-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.month-summary-grid>view{padding:10px;border-radius:12px;background:var(--color-bg-page);min-width:0}
+.month-summary-grid text{display:block}
+.month-summary-grid .secondary{font-size:calc(12px * var(--font-factor,1))}
+.month-summary-value{margin-top:3px;font-weight:600;font-size:calc(16px * var(--font-factor,1))}
+.month-chart .chart-heading{margin:10px 0 12px}
+.month-chart .chart-heading .chart-toggle{width:116px}
+.month-chart .chart-heading .secondary{font-size:calc(12px * var(--font-factor,1))}
+.month-chart-vertical{gap:8px;padding:8px 0 4px;min-width:100%}
+.month-column{min-width:calc(46px * var(--font-factor,1));flex:0 0 calc(46px * var(--font-factor,1));color:var(--color-text-secondary);font-size:calc(11px * var(--font-factor,1))}
+.month-column>text:first-child{font-weight:600;color:var(--color-primary)}
+.month-column .bar-column-track{height:126px;border-bottom:1px solid var(--color-divider);background:linear-gradient(180deg,transparent,#edf2ee)}
+.month-chart .month-future{background:transparent;border-bottom:1px dashed var(--color-divider)}
+.month-detail-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px;padding:0;background:transparent;font-size:calc(15px * var(--font-factor,1));font-weight:600;text-align:left;line-height:1.5}
+.month-detail-toggle .secondary{font-size:calc(12px * var(--font-factor,1));color:var(--color-primary);font-weight:400}
+.month-detail-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--color-divider);padding:12px 0;font-size:calc(12px * var(--font-factor,1))}
+.month-detail-row>text:last-child{text-align:right}
+.large .month-date-control{grid-template-columns:repeat(2,minmax(0,1fr))}
+.large .month-date-control picker{grid-column:1 / -1;grid-row:1}
+.large .month-date-control button{grid-row:2}
+.large .month-summary-grid{grid-template-columns:1fr}
+.large .month-chart .chart-heading .chart-toggle{width:160px}
+
+/* Stool charts and details are independent of feeding charts. */
+.stool-heading{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px}.stool-icon{width:30px;height:30px;padding:3px;box-sizing:border-box;background:#edf3e7;border-radius:9px}.stool-unit{margin-left:auto}.stool-number{margin:6px 0 16px;color:var(--color-primary)}.stool-metrics{display:flex;gap:12px;flex-wrap:wrap;margin:12px 0}.stool-metrics>view{flex:1;min-width:calc(100px * var(--font-factor,1));display:flex;flex-direction:column;gap:6px;padding:12px;background:#f4f6ef;border-radius:12px}.stool-value{font-size:calc(15px * var(--font-factor,1));font-weight:600;font-variant-numeric:tabular-nums}.stool-distribution{margin:20px 0}.stool-amount-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0;font-size:calc(14px * var(--font-factor,1))}.stool-label{display:flex;align-items:center;gap:8px}.stool-dot{width:10px;height:10px;border-radius:3px;background:#608b62}.stool-dot.normal{background:#9aaf80}.stool-dot.small{background:#d6b56f}.stool-dot.unspecified{background:#a0a99b}.stool-chart-scroll{width:100%;margin:12px 0}.stool-vertical{display:flex;gap:8px;width:max-content;min-width:100%;padding:8px 0 12px;box-sizing:border-box}.stool-column{width:46px;flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:calc(11px * var(--font-factor,1));color:var(--color-primary);font-variant-numeric:tabular-nums}.stool-track{height:100px;width:20px;display:flex;align-items:flex-end;background:#eef2e7;border-radius:6px}.stool-bar{width:100%;border-radius:5px;background:#7d9b68}.stool-horizontal-scroll{height:220px;margin:12px 0}.stool-horizontal-row{display:flex;align-items:center;gap:8px;font-size:calc(12px * var(--font-factor,1));padding:10px 0}.stool-horizontal-row>text:first-child{width:50px}.stool-horizontal-row>text:last-child{width:44px;text-align:right}.stool-track-horizontal{flex:1;height:16px;background:#eef2e7;border-radius:5px}.stool-bar-horizontal{height:100%;background:#7d9b68;border-radius:5px}.stool-detail-toggle{min-height:44px;margin-top:18px;padding:12px 0;border-radius:0;border-top:1px solid #e2e8dc;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:transparent;text-align:left;font-size:calc(13px * var(--font-factor,1))}.stool-detail-date{margin:12px 0 4px;font-size:calc(13px * var(--font-factor,1));color:var(--color-primary);font-weight:600}.stool-detail-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #edf0e7;font-size:calc(13px * var(--font-factor,1))}.stool-more,.stool-retry{margin-top:8px;width:100%;min-height:44px}.stool-footnote{margin-top:14px}.stool-footnote>text{display:block}.stool-empty{padding:20px 12px;border-radius:12px;text-align:center;background:#f5f6ef;color:var(--color-text-secondary);font-size:calc(13px * var(--font-factor,1))}.stool-status{padding:12px;border-radius:10px;background:#fbf1da;font-size:calc(12px * var(--font-factor,1));line-height:1.6;margin:12px 0}.stool-status button{margin-top:8px;min-height:44px}

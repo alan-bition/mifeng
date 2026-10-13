@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "照护家庭"
+  "navigationBarTitleText": "照护家庭",
+  "usingComponents": {
+    "app-header": "/components/app-header/index"
+  }
 }

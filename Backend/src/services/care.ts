@@ -16,9 +16,11 @@ import {
   weekday,
   age,
   localTime,
+  monthEnd,
   type Clock,
 } from "../lib/clock";
 import { randomBytes } from "node:crypto";
+import { aggregateStool } from "../lib/stool-stats";
 export class CareService {
   constructor(public clock: Clock) {}
   babyView(b: BabyRow) {
@@ -71,7 +73,11 @@ export class CareService {
       where: { familyId: f.id },
       orderBy: { createdAt: "asc" },
     });
-    const defaultBaby = await this.selectedBaby(tx, f);
+    const defaultBaby =
+      babies.find((b) => b.id === f.defaultBabyId) ??
+      babies.find((b) => !b.archivedAt) ??
+      babies[0];
+    if (!defaultBaby) fail(500, "BABY_MISSING", "家庭没有可用的宝宝档案");
     return C.FamilyView.parse({
       ...f,
       babyName: defaultBaby.name,
@@ -94,6 +100,13 @@ export class CareService {
       orderBy: { createdAt: "asc" },
     });
     return {
+      capabilities: {
+        recordDateRange: true,
+        reminderDelete: true,
+        recordSubmissionLookup: true,
+        monthlyStats: true,
+        stoolStats: true,
+      },
       canCreate: !user.createdFamilyId,
       families: await Promise.all(fs.map((f) => this.familyView(db, f, u))),
     };
@@ -664,9 +677,21 @@ export class CareService {
   async records(u: string, f: string, q: z.infer<typeof C.RecordsQuery>) {
     const { family } = await access(db, u, f);
     const baby = await this.selectedBaby(db, family, q.babyId);
+    if (!!q.startDate !== !!q.endDate || (q.date && q.startDate))
+      fail(400, "REC_RANGE", "日期范围需完整填写，且不能与单日同时使用");
+    if (
+      q.startDate &&
+      q.endDate &&
+      (q.startDate > q.endDate ||
+        startOfDay(q.endDate).getTime() - startOfDay(q.startDate).getTime() >
+          30 * 86400000)
+    )
+      fail(400, "REC_RANGE", "请选择不超过31天的日期范围");
     if (
       q.cursor &&
-      !(await db.careRecord.findFirst({ where: { id: q.cursor, familyId: f } }))
+      !(await db.careRecord.findFirst({
+        where: { id: q.cursor, familyId: f, babyId: baby.id },
+      }))
     )
       fail(400, "REC_CURSOR", "分页位置无效");
     const list = await db.careRecord.findMany({
@@ -675,11 +700,11 @@ export class CareService {
         babyId: baby.id,
         deletedAt: null,
         ...(q.type ? { type: q.type } : {}),
-        ...(q.date
+        ...(q.date || q.startDate
           ? {
               occurredAt: {
-                gte: startOfDay(q.date),
-                lt: startOfDay(addDays(q.date, 1)),
+                gte: startOfDay(q.date ?? q.startDate!),
+                lt: startOfDay(addDays(q.date ?? q.endDate!, 1)),
               },
             }
           : {}),
@@ -702,6 +727,32 @@ export class CareService {
     });
     if (!r) fail(404, "REC_NOT_FOUND", "记录不存在");
     return this.recordView(db, r, u, family);
+  }
+  async recordSubmission(
+    u: string,
+    f: string,
+    intent: string,
+    babyId?: string,
+  ): Promise<C.RecordSubmissionDto> {
+    const { family } = await access(db, u, f);
+    const baby = await this.selectedBaby(db, family, babyId);
+    const previous = await db.careRecord.findUnique({
+      where: {
+        familyId_createdBy_intentId: {
+          familyId: f,
+          createdBy: u,
+          intentId: intent,
+        },
+      },
+    });
+    if (!previous) return { status: "missing" };
+    if (previous.babyId !== baby.id)
+      fail(409, "BABY_CHANGED", "这次提交属于其他宝宝，请重新打开记录页面");
+    if (previous.deletedAt) return { status: "deleted" };
+    return {
+      status: "saved",
+      record: await this.recordView(db, previous, u, family),
+    };
   }
   async saveRecord(u: string, f: string, b: C.RecordBody, id?: string) {
     return transaction(f, async (tx) => {
@@ -745,6 +796,12 @@ export class CareService {
       if (previous) {
         if (previous.babyId !== baby.id)
           fail(409, "BABY_CHANGED", "这次提交属于其他宝宝，请重新记录");
+        if (previous.deletedAt)
+          fail(
+            409,
+            "REC_INTENT_DELETED",
+            "原提交对应的记录已删除，本次未新增记录",
+          );
         const expected = this.recordData(b);
         const actual = Object.fromEntries(
           Object.keys(expected).map((k) => [
@@ -753,7 +810,15 @@ export class CareService {
           ]),
         );
         if (JSON.stringify(actual) !== JSON.stringify(expected))
-          fail(409, "REC_INTENT_CHANGED", "这次提交已保存，请查看原记录后编辑");
+          fail(
+            409,
+            "REC_INTENT_CHANGED",
+            "原提交已保存，本次未新增记录，请查看原记录或明确新增另一笔",
+            {
+              recordId: [previous.id],
+              occurredAt: [previous.occurredAt.toISOString()],
+            },
+          );
         return this.recordView(tx, previous, u, family);
       }
       return this.recordView(
@@ -993,6 +1058,16 @@ export class CareService {
       return { ...p, name: item.name, category: item.category };
     });
   }
+  async deletePlan(u: string, f: string, id: string) {
+    return transaction(f, async (tx) => {
+      const { family } = await access(tx, u, f, true, true);
+      const item = await tx.careItem.findFirst({ where: { id, familyId: f } });
+      if (!item) fail(404, "REM_ITEM", "项目不存在");
+      await this.selectedBaby(tx, family, item.babyId, true);
+      await tx.reminderPlan.deleteMany({ where: { itemId: id } });
+      return { ok: true as const };
+    });
+  }
   async completion(tx: Tx, itemId: string, date: string) {
     const record = await tx.careRecord.findFirst({
       where: {
@@ -1017,26 +1092,57 @@ export class CareService {
   async todos(u: string, f: string, babyId?: string) {
     const { family } = await access(db, u, f);
     const baby = await this.selectedBaby(db, family, babyId);
+    return this.todosForBaby(f, baby.id);
+  }
+  async todosForBaby(f: string, babyId: string) {
     const date = day(this.clock.now());
     const ps = await db.reminderPlan.findMany({
       where: {
         enabled: true,
         weekdays: { has: weekday(date) },
-        item: { familyId: f, babyId: baby.id },
+        item: { familyId: f, babyId },
       },
       include: { item: true },
       orderBy: { time: "asc" },
     });
-    return Promise.all(
-      ps.map(async (p) => ({
-        itemId: p.itemId,
-        name: p.item.name,
-        category: p.item.category,
-        time: p.time,
-        date,
-        ...(await this.completion(db, p.itemId, date)),
-      })),
-    );
+    if (!ps.length) return [];
+    const ids = ps.map((p) => p.itemId);
+    const [records, checks] = await Promise.all([
+      db.careRecord.findMany({
+        where: {
+          itemId: { in: ids },
+          deletedAt: null,
+          occurredAt: {
+            gte: startOfDay(date),
+            lt: startOfDay(addDays(date, 1)),
+          },
+        },
+        select: { id: true, itemId: true },
+        orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+      }),
+      db.manualCheck.findMany({
+        where: { itemId: { in: ids }, date },
+        select: { itemId: true },
+      }),
+    ]);
+    const recorded = new Map<string, string>();
+    for (const r of records)
+      if (r.itemId && !recorded.has(r.itemId)) recorded.set(r.itemId, r.id);
+    const manual = new Set(checks.map((c) => c.itemId));
+    return ps.map((p) => ({
+      itemId: p.itemId,
+      name: p.item.name,
+      category: p.item.category,
+      time: p.time,
+      date,
+      state: recorded.has(p.itemId)
+        ? ("recorded" as const)
+        : manual.has(p.itemId)
+          ? ("manual" as const)
+          : ("pending" as const),
+      manual: manual.has(p.itemId),
+      recordId: recorded.get(p.itemId) ?? null,
+    }));
   }
   async check(
     u: string,
@@ -1096,11 +1202,25 @@ export class CareService {
       where: { familyId_userId: { familyId: f, userId: u } },
       select: { mode: true },
     });
-    const start =
-      q.period === "week" ? addDays(q.date, 1 - weekday(q.date)) : q.date;
-    const end = addDays(start, q.period === "week" ? 6 : 0);
+    const monthly = q.period === "month";
+    const currentDay = day(this.clock.now());
+    if (monthly && q.date.slice(0, 7) > currentDay.slice(0, 7))
+      fail(400, "STAT_FUTURE_MONTH", "不能查询未来月份的统计");
+    const start = monthly
+      ? `${q.date.slice(0, 7)}-01`
+      : q.period === "week"
+        ? addDays(q.date, 1 - weekday(q.date))
+        : q.date;
+    const end = monthly
+      ? monthEnd(start)
+      : addDays(start, q.period === "week" ? 6 : 0);
+    const asOf = monthly && end > currentDay ? currentDay : end;
+    const stoolAsOf = end < currentDay ? end : currentDay;
+    const stoolUpper = startOfDay(addDays(stoolAsOf, 1));
+    const lower = startOfDay(start);
+    const upper = startOfDay(addDays(asOf, 1));
     const days = Array.from(
-      { length: q.period === "week" ? 7 : 1 },
+      { length: monthly ? Number(end.slice(8)) : q.period === "week" ? 7 : 1 },
       (_, i) => ({
         date: addDays(start, i),
         formulaMl: 0,
@@ -1115,17 +1235,18 @@ export class CareService {
         babyId: baby.id,
         deletedAt: null,
         OR: [
+          { type: "stool", occurredAt: { gte: lower, lt: stoolUpper } },
           {
             type: "formula_feed",
             occurredAt: {
-              gte: startOfDay(start),
-              lt: startOfDay(addDays(end, 1)),
+              gte: lower,
+              lt: upper,
             },
           },
           {
             type: "breast_feed",
-            startAt: { lt: startOfDay(addDays(end, 1)) },
-            endAt: { gte: startOfDay(start) },
+            startAt: { lt: upper },
+            endAt: { gte: lower },
           },
         ],
       },
@@ -1136,26 +1257,39 @@ export class CareService {
         startAt: true,
         endAt: true,
         amountMl: true,
+        stoolAmount: true,
       },
     });
-    for (const r of rs)
-      for (const d of days) {
-        if (r.type === "formula_feed" && day(r.occurredAt) === d.date) {
-          d.formulaMl += r.amountMl ?? 0;
-          d.formulaCount++;
+    const stool = aggregateStool(days, stoolAsOf, rs);
+    const byDate = new Map(days.map((d) => [d.date, d]));
+    const lowerTime = lower.getTime();
+    const upperTime = upper.getTime();
+    const boundaries = days.map((_, i) => lowerTime + i * 86400000);
+    for (const r of rs) {
+      if (r.type === "formula_feed") {
+        const bucket = byDate.get(day(r.occurredAt));
+        if (bucket) {
+          bucket.formulaMl += r.amountMl ?? 0;
+          bucket.formulaCount++;
         }
-        if (r.type === "breast_feed" && r.startAt && r.endAt) {
-          if (day(r.startAt) === d.date) d.breastCount++;
-          d.breastMinutes +=
-            Math.max(
-              0,
-              Math.min(
-                r.endAt.getTime(),
-                startOfDay(addDays(d.date, 1)).getTime(),
-              ) - Math.max(r.startAt.getTime(), startOfDay(d.date).getTime()),
-            ) / 60000;
+      } else if (r.type === "breast_feed" && r.startAt && r.endAt) {
+        const started = byDate.get(day(r.startAt));
+        if (started) started.breastCount++;
+        const from = Math.max(lowerTime, r.startAt.getTime());
+        const to = Math.min(upperTime, r.endAt.getTime());
+        const first = Math.max(0, Math.floor((from - lowerTime) / 86400000));
+        const last = Math.min(
+          days.length,
+          Math.ceil((to - lowerTime) / 86400000),
+        );
+        for (let i = first; i < last; i++) {
+          const boundary = boundaries[i]!;
+          days[i]!.breastMinutes +=
+            (Math.min(to, boundary + 86400000) - Math.max(from, boundary)) /
+            60000;
         }
       }
+    }
     const total = days.reduce(
       (a, d) => ({
         date: start,
@@ -1190,11 +1324,13 @@ export class CareService {
     return {
       start,
       end,
+      ...(monthly ? { asOf } : {}),
       mode: pref?.mode ?? "formula_only",
       baby: this.babyView(baby),
       days,
       total,
       formulaRecords,
+      stool,
     };
   }
   async insights(u: string, f: string, q: z.infer<typeof C.InsightQuery>) {
@@ -1377,14 +1513,28 @@ export class CareService {
   async home(u: string, f: string, babyId?: string) {
     const { family } = await access(db, u, f);
     const baby = await this.selectedBaby(db, family, babyId);
-    const selectedId = baby.id;
+    const [view, timerRows, todos, recentRows] = await Promise.all([
+      this.familyView(db, family, u),
+      db.timer.findMany({
+        where: { familyId: f, babyId: baby.id, status: "active" },
+      }),
+      this.todosForBaby(f, baby.id),
+      db.careRecord.findMany({
+        where: { familyId: f, babyId: baby.id, deletedAt: null },
+        orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+        take: 5,
+      }),
+    ]);
+    const [timers, recent] = await Promise.all([
+      this.timerViews(db, timerRows, u, family),
+      this.recordViews(db, recentRows, u, family),
+    ]);
     return {
-      family: await this.family(u, f),
+      family: view,
       baby: this.babyView(baby),
-      timers: await this.timers(u, f, selectedId),
-      todos: await this.todos(u, f, selectedId),
-      recent: (await this.records(u, f, { limit: 5, babyId: selectedId }))
-        .records,
+      timers,
+      todos,
+      recent,
       today: day(this.clock.now()),
     };
   }

@@ -35,5 +35,14 @@
     "source": "用户提供 小程序头像.png",
     "use": "登录与品牌展示",
     "modified": false
+  },
+  "approvedBrand": {
+    "file": "brand-approved.png",
+    "source": "用户提供并确认的品牌头像；沿用已确认高保真稿 login-brand-avatar.png",
+    "usage": "登录、游客首页和公开介绍品牌展示",
+    "width": 144,
+    "height": 144,
+    "sha256": "059bb000083ac62b7ae59b8ac9a668fbd9599e2fccc5546539cb4906ca18ca61",
+    "license": "按用户授权在本项目使用；不并入 Tabler MIT 许可"
   }
 }

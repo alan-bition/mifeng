@@ -15,6 +15,11 @@ export const addDays = (date: string, n: number) =>
   day(new Date(startOfDay(date).getTime() + n * 86400000));
 export const weekday = (date: string) =>
   new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+export function monthEnd(date: string) {
+  const end = new Date(`${date.slice(0, 7)}-01T00:00:00Z`);
+  end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  return end.toISOString().slice(0, 10);
+}
 export const localTime = (d: Date) =>
   new Date(d.getTime() + 8 * 3600000).toISOString().slice(11, 16);
 export function age(birth: string, today: string) {

@@ -1,1 +1,10 @@
-<view class="page {{large ? 'large' : ''}} brand-bg" style="{{uiStyle}}"><view class="empty"><image class="bee" src="/assets/bee.png"/><view class="page-title">一起照护，多一份安心</view></view><view wx:if="{{error}}" class="error">{{error}}</view><view wx:if="{{familyName}}" class="card"><view class="title mb">加入 {{familyName}}</view><view class="secondary mb">确认后，你可以查看家庭历史并添加照护记录。无需新建宝宝信息。</view><button class="touch-target primary" bindtap="join" loading="{{busy}}" disabled="{{busy}}">确认加入</button></view><button class="touch-target text-button full-width" bindtap="back">暂不加入，返回照护家庭</button></view>
+<app-header id="app-header" title="确认邀请" ui-style="{{uiStyle}}"/>
+<view class="page invite-page {{large ? 'large' : ''}}" style="{{uiStyle}}">
+ <view wx:if="{{error}}" class="error">{{error}}</view>
+ <block wx:if="{{familyName}}">
+  <view class="invitation-hero"><image class="invitation-image" src="/assets/share/friends.png" mode="aspectFill"/><view class="invitation-title">一起照护，多一份安心</view><view class="invitation-family">你受邀加入「{{familyName}}」</view></view>
+  <view class="card"><view class="title mb">加入后可以</view><view class="invite-benefit"><image class="small-icon" src="/assets/icons/circle-check-muted.png"/><text>查看家庭历史记录与统计</text></view><view class="invite-benefit"><image class="small-icon" src="/assets/icons/circle-check-muted.png"/><text>添加喂养、睡眠和护理记录</text></view><view class="hint mt">无需新建宝宝信息，家庭成员共同使用照护档案。</view></view>
+  <button class="touch-target primary invite-confirm" bindtap="join" loading="{{busy}}" disabled="{{busy}}">确认加入</button>
+ </block>
+ <button class="touch-target subtle-action" bindtap="back">暂不加入，返回照护家庭</button>
+</view>

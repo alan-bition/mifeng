@@ -1,22 +1,22 @@
 /* Generated from design-system/mifeng/tokens.json. */
 page {
   /* primitive */
-  --green-700: #2E6849;
-  --green-600: #3D8361;
-  --green-100: #E4F1E8;
-  --green-50: #EDF5EF;
+  --green-700: #245e43;
+  --green-600: #317c59;
+  --green-100: #e3f1e7;
+  --green-50: #edf5ef;
   --white: #FFFFFF;
-  --page: #F6F7F5;
-  --ink: #263229;
-  --sage-700: #5F6F64;
-  --sage-400: #819184;
-  --sage-200: #DDE5DF;
+  --page: #f4f0e8;
+  --ink: #20352a;
+  --sage-700: #68796f;
+  --sage-400: #9db3a4;
+  --sage-200: #dfe7df;
   --sage-100: #EBEFEB;
-  --amber-700: #8A5B0A;
+  --amber-700: #b97313;
   --amber-500: #B97C14;
-  --amber-50: #FAF0DC;
-  --red-700: #A83F39;
-  --red-50: #F9ECEA;
+  --amber-50: #fff4dd;
+  --red-700: #ae4d43;
+  --red-50: #fdebe7;
   --disabled: #B9C2BB;
   --space-1: 4px;
   --space-2: 8px;
@@ -31,21 +31,22 @@ page {
   --font-title: 17px;
   --font-brand: 26px;
   --font-value: 32px;
-  --radius-control: 8px;
-  --radius-card: 12px;
+  --radius-control: 12px;
+  --radius-card: 20px;
   --radius-pill: 999px;
   --duration-press: 120ms;
   --duration-switch: 150ms;
   --duration-feedback: 220ms;
-  --gradient-brand: linear-gradient(155deg,#E1F0E3 0%,#F1F7EB 42%,#F6F7F5 74%);
-  --gradient-home: linear-gradient(170deg,#E9F3E7 0%,#F6F7F5 43%);
+  --gradient-brand: radial-gradient(ellipse at 100% 20%,rgba(243,219,144,.25),transparent 50%),linear-gradient(155deg,#e6f3e8 0%,#f4f0e8 70%);
+  --gradient-home: linear-gradient(170deg,#e6f3e8 0%,#f4f0e8 43%);
+  --surface: #fffdfa;
   /* semantic */
   --color-primary: var(--green-600);
   --color-primary-pressed: var(--green-700);
   --color-primary-text: var(--green-700);
   --color-primary-soft: var(--green-100);
   --color-bg-page: var(--page);
-  --color-bg-card: var(--white);
+  --color-bg-card: var(--surface);
   --color-text-primary: var(--ink);
   --color-text-secondary: var(--sage-700);
   --color-text-hint: var(--sage-700);

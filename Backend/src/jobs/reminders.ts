@@ -11,7 +11,7 @@ export async function runReminders(clock: Clock, wechat: WechatAdapter) {
       enabled: true,
       weekdays: { has: weekday(date) },
       time: { lte: localTime(clock.now()) },
-      item: { family: { archivedAt: null } },
+      item: { family: { archivedAt: null }, baby: { archivedAt: null } },
     },
     include: { item: true },
   });
@@ -19,12 +19,13 @@ export async function runReminders(clock: Clock, wechat: WechatAdapter) {
     const round = await transaction(candidate.item.familyId, async (tx) => {
       const plan = await tx.reminderPlan.findUnique({
         where: { id: candidate.id },
-        include: { item: { include: { family: true } } },
+        include: { item: { include: { family: true, baby: true } } },
       });
       if (
         !plan ||
         !plan.enabled ||
         plan.item.family.archivedAt ||
+        plan.item.baby.archivedAt ||
         !plan.weekdays.includes(weekday(date)) ||
         plan.time > localTime(clock.now())
       )
@@ -84,7 +85,13 @@ export async function runReminders(clock: Clock, wechat: WechatAdapter) {
         const family = await tx.family.findUniqueOrThrow({
           where: { id: candidate.item.familyId },
         });
+        const currentPlan = await tx.reminderPlan.findUnique({
+          where: { itemId: round.itemId },
+          include: { item: { include: { baby: true } } },
+        });
         if (
+          !currentPlan?.enabled ||
+          currentPlan.item.baby.archivedAt ||
           !member?.subscribed ||
           member.status !== "active" ||
           family.archivedAt

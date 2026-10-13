@@ -1,3 +1,4 @@
+import { familyCount } from "../../services/capabilities";
 import { entry } from "../../services/entry";
 import { preparePublicShare, publicShareHandlers } from "../../services/share";
 import { familyRequest } from "../../services/api";
@@ -30,6 +31,8 @@ Page({
   },
   data: {
     singlePage: true,
+    familyCount: 0,
+    guest: true,
     home: null as HomeDto | null,
     babies: [] as HomeDto["family"]["babies"],
     currentBabyId: "",
@@ -38,13 +41,17 @@ Page({
     expanded: false,
     todayLabel: "",
     error: "",
-    loading: true,
+    loading: false,
     quick,
     uiStyle: style(),
     large: wx.getAppBaseInfo().fontSizeSetting >= 25,
   },
+  visible: true,
+  generation: 0,
   unsubscribe: null as (() => void) | null,
   async onShow() {
+    this.visible = true;
+    const generation = ++this.generation;
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.setData({
@@ -52,27 +59,65 @@ Page({
       large: wx.getAppBaseInfo().fontSizeSetting >= 25,
     });
     if (!preparePublicShare(this)) return;
-    this.setData({ home: null, loading: true });
+    if (!state.token) {
+      this.setData({
+        guest: true,
+        home: null,
+        babies: [],
+        currentBabyId: "",
+        pending: [],
+        completed: [],
+        expanded: false,
+        todayLabel: "今天",
+        error: "",
+        loading: false,
+      });
+      return;
+    }
+    this.setData({ guest: false, home: null, loading: true, error: "" });
     try {
-      if (await guard())
+      if ((await guard()) && this.visible && generation === this.generation)
         this.unsubscribe = realtime.subscribe(() => this.refresh());
     } catch (e) {
+      if (generation !== this.generation || !this.visible) return;
       this.setData({ error: errorText(e), loading: false });
     }
   },
   onHide() {
+    this.visible = false;
+    this.generation++;
     this.unsubscribe?.();
     this.unsubscribe = null;
   },
   onUnload() {
+    this.visible = false;
+    this.generation++;
     this.unsubscribe?.();
   },
   async refresh() {
+    const generation = ++this.generation;
+    if (!state.token) {
+      this.setData({
+        guest: true,
+        home: null,
+        babies: [],
+        currentBabyId: "",
+        pending: [],
+        completed: [],
+        expanded: false,
+        todayLabel: "今天",
+        error: "",
+        loading: false,
+      });
+      return;
+    }
     try {
       const response = await familyRequest<unknown>("/home");
+      if (generation !== this.generation || !this.visible) return;
       const home = normalizeHomeResponse(response, state.baby);
       this.setData({
         home,
+        familyCount: familyCount(),
         babies: home.family.babies,
         currentBabyId: home.baby.id,
         todayLabel: `${Number(home.today.slice(5, 7))}月${Number(home.today.slice(8))}日`,
@@ -82,6 +127,7 @@ Page({
         loading: false,
       });
     } catch (e) {
+      if (generation !== this.generation || !this.visible) return;
       this.setData({ error: errorText(e), loading: false });
     }
   },
@@ -90,6 +136,9 @@ Page({
   },
   family() {
     go("/pages/mine/family/index");
+  },
+  login() {
+    wx.navigateTo({ url: "/pages/login/index" });
   },
   babyChange(e: Event) {
     const id = String(
@@ -100,6 +149,10 @@ Page({
     void this.refresh();
   },
   record(e: Event) {
+    if (!state.token) {
+      this.login();
+      return;
+    }
     if (state.family?.archived || state.baby?.archived) return;
     const type = data(e, "type");
     if (type === "more") {
@@ -109,6 +162,10 @@ Page({
     go(`/pages/record-form/index?type=${type}`);
   },
   history() {
+    if (!state.token) {
+      this.login();
+      return;
+    }
     wx.setStorageSync("mifeng.records.tab", "history");
     wx.switchTab({ url: "/pages/records/index" });
   },

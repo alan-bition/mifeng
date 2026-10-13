@@ -10,6 +10,8 @@ model User {
   openid String @unique
   phoneDigest String?
   nickname String
+  nicknameNumber Int @unique @default(autoincrement())
+  nicknameCustomized Boolean @default(false)
   createdFamilyId String? @unique
   createdAt DateTime @default(now()) @db.Timestamptz(3)
   sessions Session[]

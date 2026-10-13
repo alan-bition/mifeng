@@ -14,5 +14,15 @@
   },
   "condition": {},
   "simulatorPluginLibVersion": {},
-  "isGameTourist": false
+  "isGameTourist": false,
+  "testRoot": "minitest/",
+  "packOptions": {
+    "include": [],
+    "ignore": [
+      {
+        "type": "folder",
+        "value": "/minitest"
+      }
+    ]
+  }
 }

@@ -1,7 +1,7 @@
 {
   "pages": [
-    "pages/login/index",
     "pages/home/index",
+    "pages/login/index",
     "pages/records/index",
     "pages/stats/index",
     "pages/mine/index",
@@ -13,18 +13,22 @@
     "pages/mine/family/index",
     "pages/mine/reminders/index",
     "pages/mine/baby/index",
-    "pages/mine/preferences/index"
+    "pages/mine/preferences/index",
+    "pages/mine/baby-form/index",
+    "pages/mine/reminder-edit/index",
+    "pages/nickname/index"
   ],
   "window": {
     "navigationBarTitleText": "蜜蜂智囊团",
-    "navigationBarBackgroundColor": "#F6F7F5",
+    "navigationBarBackgroundColor": "#e6f3e8",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#F6F7F5"
+    "backgroundColor": "#f4f0e8",
+    "navigationStyle": "custom"
   },
   "tabBar": {
-    "color": "#5F6F64",
-    "selectedColor": "#2E6849",
-    "backgroundColor": "#FFFFFF",
+    "color": "#68796f",
+    "selectedColor": "#317c59",
+    "backgroundColor": "#fffdfa",
     "borderStyle": "white",
     "list": [
       {

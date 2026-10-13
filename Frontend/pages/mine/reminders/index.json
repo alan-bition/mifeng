@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "提醒管理",
   "usingComponents": {
-    "baby-switcher": "/components/baby-switcher/index"
+    "baby-switcher": "/components/baby-switcher/index",
+    "app-header": "/components/app-header/index"
   }
 }

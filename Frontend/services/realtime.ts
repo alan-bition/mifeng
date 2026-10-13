@@ -6,8 +6,9 @@ type Listener = {
   lastRun: number;
 };
 const listeners = new Map<() => Promise<void>, Listener>();
-let timer: ReturnType<typeof setInterval> | undefined;
+let timer: ReturnType<typeof setTimeout> | undefined;
 let running = false;
+let paused = false;
 let requestedInterval = DEFAULT_INTERVAL;
 
 function normalizeInterval(interval: number | undefined) {
@@ -15,27 +16,36 @@ function normalizeInterval(interval: number | undefined) {
 }
 
 function clearTimer() {
-  if (timer) clearInterval(timer);
+  if (timer) clearTimeout(timer);
   timer = undefined;
 }
 
 function scheduleTimer() {
   clearTimer();
-  if (!listeners.size) return;
-  const interval = Math.min(
-    requestedInterval,
-    ...[...listeners.values()].map((listener) => listener.interval),
+  if (paused || !listeners.size || running) return;
+  const now = Date.now();
+  const delay = Math.max(
+    1,
+    Math.min(
+      requestedInterval,
+      ...[...listeners.values()].map(
+        (listener) => listener.lastRun + listener.interval - now,
+      ),
+    ),
   );
-  timer = setInterval(() => void refresh(), interval);
+  timer = setTimeout(() => void refresh(), delay);
 }
 
 async function refresh() {
-  if (running || !listeners.size) return;
+  if (paused || running || !listeners.size) return;
   const now = Date.now();
   const due = [...listeners.values()].filter(
     (listener) => now - listener.lastRun >= listener.interval,
   );
-  if (!due.length) return;
+  if (!due.length) {
+    scheduleTimer();
+    return;
+  }
   running = true;
   due.forEach((listener) => {
     listener.lastRun = now;
@@ -46,18 +56,19 @@ async function refresh() {
     );
   } finally {
     running = false;
+    scheduleTimer();
   }
 }
+
 export const realtime = {
   subscribe(fn: () => Promise<void>, options?: { interval?: number } | number) {
     const interval = typeof options === "number" ? options : options?.interval;
     listeners.set(fn, {
       fn,
       interval: normalizeInterval(interval),
-      lastRun: Date.now(),
+      lastRun: 0,
     });
-    scheduleTimer();
-    void fn().catch(() => undefined);
+    void refresh();
     return () => {
       listeners.delete(fn);
       if (!listeners.size) clearTimer();
@@ -65,14 +76,16 @@ export const realtime = {
     };
   },
   start(interval = DEFAULT_INTERVAL) {
+    paused = false;
     requestedInterval = normalizeInterval(interval);
     if (!listeners.size) return;
-    scheduleTimer();
     listeners.forEach((listener) => {
       listener.lastRun = 0;
     });
+    void refresh();
   },
   stop() {
+    paused = true;
     clearTimer();
   },
 };

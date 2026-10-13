@@ -1,0 +1,78 @@
+.record-form .milk-amount-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.record-form .milk-step {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #c5d9cb;
+  border-radius: 16px;
+  background: #edf5ee;
+  color: #245e43;
+  font-size: 25px;
+  line-height: 1;
+}
+.record-form .milk-amount {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+  color: #245e43;
+  font-variant-numeric: tabular-nums;
+}
+.record-form .milk-number {
+  font-size: calc(42px * var(--font-factor, 1));
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -1.5px;
+  overflow-wrap: anywhere;
+}
+.record-form .milk-unit {
+  flex-shrink: 0;
+  font-size: calc(14px * var(--font-factor, 1));
+}
+.record-form .milk-caption {
+  margin: 7px 0 9px;
+  text-align: center;
+  color: #245e43;
+  font-size: calc(12px * var(--font-factor, 1));
+  line-height: 1.5;
+}
+.record-form .milk-slider {
+  min-height: 44px;
+  margin: 0 14px;
+}
+.record-form .milk-scale {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--color-text-secondary);
+  font-size: calc(11px * var(--font-factor, 1));
+  line-height: 1.5;
+}
+.record-form .milk-help,
+.record-form .milk-legacy {
+  margin-top: 13px;
+}
+.record-form .time-hint {
+  margin-top: 8px;
+}
+.record-form.large .milk-amount-row {
+  gap: 8px;
+}
+.record-form.large .milk-step {
+  flex-basis: 44px;
+  width: 44px;
+}
+.record-form.large .milk-number {
+  font-size: calc(34px * var(--font-factor, 1));
+}

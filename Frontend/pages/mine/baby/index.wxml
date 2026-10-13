@@ -1,3 +1,4 @@
+<app-header id="app-header" title="宝宝档案" back="{{true}}" ui-style="{{uiStyle}}"/>
 <view class="page {{large ? 'large' : ''}}" style="{{uiStyle}}">
   <view class="page-title mb">宝宝档案</view>
   <view wx:if="{{familyArchived}}" class="readonly">家庭已归档，仅可查看宝宝档案与历史记录</view>
@@ -13,6 +14,7 @@
     <view wx:if="{{!babies.length}}" class="empty">还没有宝宝档案</view>
     <view wx:if="{{!multiBabySupported && babies.length}}" class="hint">当前服务器仅返回默认宝宝信息，多宝宝管理将在后端升级后开放。</view>
     <view wx:for="{{babies}}" wx:key="id" class="baby-row line">
+      <view class="mini-icon"><image class="icon" src="/assets/icons/baby-bottle.png"/></view>
       <view class="baby-info">
         <view>
           {{item.name}}
@@ -25,31 +27,6 @@
         <button wx:if="{{owner && !familyArchived && multiBabySupported && !item.archived}}" class="touch-target text-button" data-id="{{item.id}}" bindtap="edit">编辑</button>
         <button wx:if="{{owner && !familyArchived && multiBabySupported && !item.archived && babies.length > 1}}" class="touch-target text-button danger" data-id="{{item.id}}" bindtap="archive">归档</button>
       </view>
-    </view>
-  </view>
-  <view wx:if="{{formOpen}}" class="card">
-    <view class="title mb">{{editing ? '编辑宝宝' : '新增宝宝'}}</view>
-    <view class="field">
-      <label class="label">宝宝昵称</label>
-      <input class="input" value="{{name}}" data-field="name" bindinput="input"/>
-      <view wx:if="{{fieldErrors.name}}" class="field-error">{{fieldErrors.name}}</view>
-    </view>
-    <view class="field">
-      <view class="label">出生日期</view>
-      <picker mode="date" value="{{birthDate}}" end="{{maxDate}}" data-field="birthDate" bindchange="input">
-        <view class="input">{{birthDate || '选择出生日期'}}</view>
-      </picker>
-      <view wx:if="{{fieldErrors.birthDate}}" class="field-error">{{fieldErrors.birthDate}}</view>
-    </view>
-    <view class="field">
-      <view class="label">常用奶量（毫升）</view>
-      <input class="input" type="number" value="{{amount}}" data-field="amount" bindinput="input"/>
-      <view wx:if="{{fieldErrors.amount}}" class="field-error">{{fieldErrors.amount}}</view>
-      <view class="hint">只影响该宝宝新增瓶喂记录的默认值，历史记录保持不变。</view>
-    </view>
-    <view class="actions">
-      <button class="touch-target outline" bindtap="close">取消</button>
-      <button class="touch-target primary" bindtap="save" loading="{{busy}}" disabled="{{busy}}">保存</button>
     </view>
   </view>
 </view>

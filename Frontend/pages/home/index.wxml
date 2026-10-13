@@ -1,5 +1,35 @@
-<public-intro wx:if="{{singlePage}}" ui-style="{{uiStyle}}"/>
+<public-intro id="public-intro" wx:if="{{singlePage}}" ui-style="{{uiStyle}}"/>
 <block wx:else>
-<view class="page home-page brand-bg {{large ? 'large' : ''}}" style="{{uiStyle}}"><view wx:if="{{error}}" class="error" bindtap="refresh">{{error}} · 点击重试</view><view wx:if="{{loading}}" class="empty">加载中…</view><block wx:if="{{home}}"><baby-switcher babies="{{babies}}" current-id="{{currentBabyId}}" bindchange="babyChange"/><view class="row family-header"><view><view class="secondary">{{home.family.name}}</view><view class="page-title">{{home.baby.name}} <text class="secondary">{{home.baby.age}}</text></view></view><button class="touch-target outline family-switch" bindtap="family" aria-label="切换家庭"><image class="icon" src="/assets/icons/arrows-exchange.png"/></button></view><view wx:if="{{home.family.archived || home.baby.archived}}" class="readonly">{{home.baby.archived ? '宝宝已归档，仅可查看历史' : '已归档，仅可查看'}}</view><timer-card wx:for="{{home.timers}}" wx:key="id" timer="{{item}}" bindchanged="refresh"/><view class="card todo-card"><view class="row todo-heading"><view class="title">今日待办</view><text class="secondary">{{todayLabel}}</text></view><todo-item wx:for="{{pending}}" wx:key="itemId" todo="{{item}}" readonly="{{home.family.archived || home.baby.archived}}" bindchanged="refresh"/><view wx:if="{{!home.todos.length}}" class="secondary mt">今天没有提醒计划，照护记录随时可记。</view><button wx:if="{{completed.length}}" class="touch-target completed-toggle" bindtap="toggle" aria-expanded="{{expanded}}"><view class="inline-row"><image class="small-icon" src="/assets/icons/circle-check-muted.png"/><text>已完成 {{completed.length}} 项</text></view><image class="small-icon chevron {{expanded ? 'rotated' : ''}}" src="/assets/icons/chevron-down-muted.png"/></button><block wx:if="{{expanded}}"><todo-item wx:for="{{completed}}" wx:key="itemId" todo="{{item}}" readonly="{{home.family.archived || home.baby.archived}}" bindchanged="refresh"/></block></view><view wx:if="{{!home.family.archived && !home.baby.archived}}" class="card quick-card"><view class="row quick-heading"><view class="title">记一笔</view><text class="secondary">每次照护，都有迹可循</text></view><view class="grid"><button wx:for="{{quick}}" wx:key="type" class="touch-target quick" data-type="{{item.type}}" bindtap="record"><view class="icon-box {{item.type === 'formula_feed' ? 'primary-quick' : ''}}"><image class="icon" src="/assets/icons/{{item.type === 'formula_feed' ? 'baby-bottle-white' : item.icon}}.png"/></view><text>{{item.label}}</text></button></view></view><view class="card"><view class="row"><view class="title">最近记录</view><button class="touch-target text-button" bindtap="history">全部记录</button></view><record-timeline records="{{home.recent}}"/><empty-state wx:if="{{!home.recent.length}}" text="还没有记录，从第一笔开始"/></view></block></view>
+<app-header id="app-header" title="首页" back="{{false}}" ui-style="{{uiStyle}}"/>
+<view class="page home-page brand-bg {{large ? 'large' : ''}}" style="{{uiStyle}}">
+  <view wx:if="{{error}}" class="error" bindtap="refresh">{{error}} · 点击重试</view>
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <block wx:if="{{guest}}">
+    <view class="card guest-hero">
+      <view class="guest-brand row">
+        <image class="guest-bee" src="/assets/brand-approved.png" mode="aspectFit"/>
+        <view>
+          <view class="page-title">蜜蜂智囊团</view>
+          <view class="secondary">随手记清楚，随时查得到</view>
+        </view>
+      </view>
+      <view class="guest-description">和家人一起，记录宝宝的喂养、睡眠与日常护理。</view>
+      <button class="touch-target primary guest-login" bindtap="login">微信一键登录</button>
+    </view>
+    <view class="card todo-card">
+      <view class="row todo-heading"><view class="title">今日待办</view><text class="secondary">今天</text></view>
+      <empty-state text="暂无数据" action="登录后查看" bindaction="login"/>
+    </view>
+    <view class="card quick-card">
+      <view class="row quick-heading"><view class="title">记一笔</view><text class="secondary">登录后即可记录</text></view>
+      <view class="grid"><button wx:for="{{quick}}" wx:key="type" class="touch-target quick" data-type="{{item.type}}" bindtap="record"><view class="icon-box {{item.type === 'formula_feed' ? 'primary-quick' : ''}}"><image class="icon" src="/assets/icons/{{item.icon}}.png"/></view><text>{{item.label}}</text></button></view>
+    </view>
+    <view class="card">
+      <view class="row"><view class="title">最近记录</view><button class="touch-target text-button" bindtap="history">全部记录</button></view>
+      <empty-state text="暂无数据" action="登录后查看" bindaction="login"/>
+    </view>
+  </block>
+  <block wx:if="{{home}}"><view class="row family-header"><view><view class="secondary">{{home.family.name}}</view><view class="page-title">{{home.baby.name}} <text class="secondary">{{home.baby.age}}</text></view></view><button wx:if="{{familyCount > 1}}" class="touch-target outline family-switch" bindtap="family" aria-label="切换家庭"><image class="icon" src="/assets/icons/arrows-exchange.png"/></button></view><baby-switcher wx:if="{{babies.length > 1}}" babies="{{babies}}" current-id="{{currentBabyId}}" bindchange="babyChange"/><view wx:if="{{home.family.archived || home.baby.archived}}" class="readonly">{{home.baby.archived ? '宝宝已归档，仅可查看历史' : '已归档，仅可查看'}}</view><timer-card wx:for="{{home.timers}}" wx:key="id" timer="{{item}}" bindchanged="refresh"/><view class="card todo-card"><view class="row todo-heading"><view class="title">今日待办</view><text class="secondary">{{todayLabel}}</text></view><todo-item wx:for="{{pending}}" wx:key="itemId" todo="{{item}}" readonly="{{home.family.archived || home.baby.archived}}" bindchanged="refresh"/><view wx:if="{{!home.todos.length}}" class="secondary mt">今天没有提醒计划，照护记录随时可记。</view><button wx:if="{{completed.length}}" class="touch-target completed-toggle" bindtap="toggle" aria-expanded="{{expanded}}"><view class="inline-row"><image class="small-icon" src="/assets/icons/circle-check-muted.png"/><text>已完成 {{completed.length}} 项</text></view><image class="small-icon chevron {{expanded ? 'rotated' : ''}}" src="/assets/icons/chevron-down-muted.png"/></button><block wx:if="{{expanded}}"><todo-item wx:for="{{completed}}" wx:key="itemId" todo="{{item}}" readonly="{{home.family.archived || home.baby.archived}}" bindchanged="refresh"/></block></view><view wx:if="{{!home.family.archived && !home.baby.archived}}" class="card quick-card"><view class="row quick-heading"><view class="title">记一笔</view><text class="secondary">每次照护，都有迹可循</text></view><view class="grid"><button wx:for="{{quick}}" wx:key="type" class="touch-target quick" data-type="{{item.type}}" bindtap="record"><view class="icon-box {{item.type === 'formula_feed' ? 'primary-quick' : ''}}"><image class="icon" src="/assets/icons/{{item.icon}}.png"/></view><text>{{item.label}}</text></button></view></view><view class="card"><view class="row"><view class="title">最近记录</view><button class="touch-target text-button" bindtap="history">全部记录</button></view><record-timeline records="{{home.recent}}"/><empty-state wx:if="{{!home.recent.length}}" text="还没有记录，从第一笔开始"/></view></block>
+</view>
 
 </block>

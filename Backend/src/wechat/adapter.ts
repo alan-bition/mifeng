@@ -31,6 +31,7 @@ async function readWx<T extends WxResponse>(
 }
 
 export interface WechatAdapter {
+  checkNickname(openid: string, nickname: string): Promise<void>;
   login(code: string): Promise<{ openid: string; nickname: string }>;
   send(
     memberId: string,
@@ -57,6 +58,7 @@ export class LocalWechat implements WechatAdapter {
       nickname: names[key] ?? "照护者",
     };
   }
+  async checkNickname(_openid: string, _nickname: string) {}
   async send(memberId: string, outcome: string) {
     this.calls.push(memberId);
     return ["failed", "timeout", "template_unavailable"].includes(outcome)
@@ -101,6 +103,26 @@ export class ProductionWechat implements WechatAdapter {
     } catch {
       fail(401, "AUTH_WECHAT", "微信授权失败，请重新授权");
     }
+  }
+
+  async checkNickname(openid: string, nickname: string) {
+    const result = await this.withToken((token) =>
+      readWx<WxResponse & { result?: { suggest?: string } }>(
+        "https://api.weixin.qq.com/wxa/msg_sec_check?access_token=" +
+          encodeURIComponent(token),
+        {
+          method: "POST",
+          body: JSON.stringify({
+            openid,
+            scene: 1,
+            version: 2,
+            content: nickname,
+          }),
+        },
+      ),
+    );
+    if (result.result?.suggest !== "pass")
+      fail(422, "NICKNAME_REJECTED", "昵称未通过审核，请修改后重试");
   }
 
   async send(_memberId: string, _outcome: string, message?: ReminderMessage) {

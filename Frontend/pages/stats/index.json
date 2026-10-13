@@ -4,7 +4,8 @@
     "baby-switcher": "/components/baby-switcher/index",
     "empty-state": "/components/empty-state/index",
     "public-intro": "/components/public-intro/index",
-    "segmented": "/components/segmented/index"
+    "segmented": "/components/segmented/index",
+    "app-header": "/components/app-header/index"
   },
   "singlePage": {
     "navigationBarFit": "squeezed"

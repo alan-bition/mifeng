@@ -4,6 +4,7 @@ export type {
   Family,
   RecordBody,
   RecordDto,
+  RecordSubmissionDto,
   TimerDto,
   TodoDto,
   HomeDto,

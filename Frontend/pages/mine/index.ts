@@ -1,6 +1,6 @@
 import { entry } from "../../services/entry";
 import { preparePublicShare, publicShareHandlers } from "../../services/share";
-import { state } from "../../services/session";
+import { state, type User } from "../../services/session";
 import { familyRequest, request } from "../../services/api";
 import {
   style,
@@ -21,8 +21,12 @@ Page({
     singlePage: true,
     large: wx.getAppBaseInfo().fontSizeSetting >= 25,
     user: "",
+    nicknameEditable: false,
     error: "",
     family: null as Family | null,
+    babyCount: 0,
+    babyName: "",
+    defaultFormulaMl: 120,
     reminderSummary: "",
     uiStyle: style(),
   },
@@ -36,9 +40,21 @@ Page({
     this.setData({
       error: "",
       user: state.user?.nickname ?? "",
+      nicknameEditable: state.user?.capabilities?.nicknameEdit === true,
       family: state.family,
+      babyCount: state.family?.babies?.length || 1,
+      babyName: state.baby?.name ?? state.family?.babyName ?? "",
+      defaultFormulaMl:
+        state.baby?.defaultFormulaMl ?? state.family?.defaultFormulaMl ?? 120,
     });
     try {
+      const token = state.token;
+      const me = await request<User>("/auth/me");
+      if (!state.updateUser(me, token)) return;
+      this.setData({
+        user: me.nickname,
+        nicknameEditable: me.capabilities?.nicknameEdit === true,
+      });
       const plans = await familyRequest<PlanDto[]>("/reminders");
       this.setData({
         reminderSummary:
@@ -47,6 +63,9 @@ Page({
     } catch (e) {
       this.setData({ error: errorText(e) });
     }
+  },
+  nickname() {
+    if (this.data.nicknameEditable) go("/pages/nickname/index");
   },
   open(e: Event) {
     go("/pages/mine/" + data(e, "page") + "/index");

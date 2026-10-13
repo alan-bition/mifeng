@@ -57,9 +57,11 @@ Page({
       return;
     try {
       await familyRequest("/records/" + this.data.id, "DELETE");
-      wx.navigateBack({
-        fail: () => wx.switchTab({ url: "/pages/records/index" }),
-      });
+      if (getCurrentPages().length > 1)
+        wx.navigateBack({
+          fail: () => wx.switchTab({ url: "/pages/records/index" }),
+        });
+      else await wx.switchTab({ url: "/pages/records/index" });
     } catch (e) {
       this.setData({ error: errorText(e) });
     }

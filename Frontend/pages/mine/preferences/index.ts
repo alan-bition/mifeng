@@ -8,6 +8,12 @@ import {
 import { state } from "../../../services/session";
 import { familyRequest } from "../../../services/api";
 Page({
+  terms() {
+    wx.navigateTo({ url: "/pages/legal/index?type=terms" });
+  },
+  privacy() {
+    wx.navigateTo({ url: "/pages/legal/index?type=privacy" });
+  },
   data: {
     large: wx.getAppBaseInfo().fontSizeSetting >= 25,
     mode: "formula_only",

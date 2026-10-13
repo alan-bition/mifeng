@@ -7,6 +7,7 @@ import {
   go,
   data,
   invalidateFamilyCache,
+  rememberFamilies,
   type Event,
 } from "../../../utils/page";
 import type { Family, MemberDto } from "../../../typings/api";
@@ -27,6 +28,7 @@ Page({
     members: [] as MemberDto[],
     invites: [] as Invite[],
     highlightInviteId: "",
+    switchingId: "",
     owner: false,
     userId: "",
     error: "",
@@ -50,6 +52,7 @@ Page({
       const r = await request<{ canCreate: boolean; families: Family[] }>(
         "/families",
       );
+      rememberFamilies(r);
       let family = r.families.find((f) => f.id === state.family?.id) ?? null;
       state.select(family);
       this.setData({
@@ -76,11 +79,17 @@ Page({
   },
   async select(e: Event) {
     const f = this.data.families.find((f) => f.id === data(e, "id"));
-    if (!f) return;
+    if (!f || this.data.switchingId || f.id === this.data.family?.id) return;
     state.select(f);
     invalidateFamilyCache();
-    this.setData({ highlightInviteId: "" });
-    await this.refresh();
+    this.setData({ highlightInviteId: "", switchingId: f.id });
+    try {
+      await this.refresh();
+      if (!this.data.error)
+        wx.showToast({ title: "已切换家庭", icon: "success" });
+    } finally {
+      this.setData({ switchingId: "" });
+    }
   },
   enter() {
     wx.switchTab({ url: "/pages/home/index" });

@@ -1,7 +1,8 @@
 {
   "navigationBarTitleText": "登录",
   "usingComponents": {
-    "public-intro": "/components/public-intro/index"
+    "public-intro": "/components/public-intro/index",
+    "app-header": "/components/app-header/index"
   },
   "singlePage": {
     "navigationBarFit": "squeezed"

@@ -1,6 +1,11 @@
 import type { Baby, Family } from "../typings/api";
 import { API_BASE } from "./config";
-export type User = { id: string; nickname: string };
+export type User = {
+  id: string;
+  nickname: string;
+  nicknameCustomized?: boolean;
+  capabilities?: { nicknameEdit?: boolean };
+};
 const SESSION_TARGET_KEY = "mifeng.session.target";
 let token = "";
 let user: User | null = null;
@@ -73,9 +78,19 @@ export const state = {
     wx.setStorageSync(SESSION_TARGET_KEY, API_BASE);
     wx.setStorageSync("mifeng.identity", u.id);
   },
+  updateUser(next: User, expectedToken: string) {
+    if (!token || token !== expectedToken || next.id !== user?.id) return false;
+    user = next;
+    wx.setStorageSync("mifeng.session", { token, user });
+    return true;
+  },
   clearDrafts() {
     for (const key of wx.getStorageInfoSync().keys)
-      if (key.startsWith("mifeng.draft.") || key.startsWith("mifeng.setup."))
+      if (
+        key.startsWith("mifeng.draft.") ||
+        key.startsWith("mifeng.setup.") ||
+        key.startsWith("mifeng.baby-form.")
+      )
         wx.removeStorageSync(key);
   },
   select(f: Family | null) {

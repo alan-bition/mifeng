@@ -1,11 +1,11 @@
 .public-intro {
   min-height: 0;
-  background: var(--background-brand);
+  background: transparent;
   padding-bottom: calc(32rpx + env(safe-area-inset-bottom));
 }
 .intro-hero {
   text-align: center;
-  padding: 32rpx 0 48rpx;
+  padding: 24px 0;
 }
 .intro-bee {
   width: 152rpx;
@@ -54,3 +54,7 @@
   padding: 8rpx 0;
   line-height: 1.6;
 }
+
+.intro-brand{width:88px;height:88px;padding:8px;box-sizing:border-box;background:linear-gradient(135deg,#3f9870,#236d4c);border-radius:26px;margin:0 auto 18px;box-shadow:0 12px 28px rgba(36,99,69,.18)}.intro-brand .intro-bee{width:72px;height:72px;margin:0}.intro-title{font-weight:700}.intro-hero{padding:18px 0 24px}
+
+.intro-brand{width:82px;height:82px;padding:7px;margin-bottom:14px;background:linear-gradient(145deg,#63c38e,#2c8c61)}.intro-brand .intro-bee{width:68px;height:68px;border-radius:19px}.intro-hero{padding:16px 8px 6px}.intro-description{margin-top:5px;font-size:calc(13px * var(--font-factor,1))}.intro-features{margin-top:16px}

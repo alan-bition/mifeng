@@ -1,0 +1,6 @@
+<view class="header {{noNav ? 'no-nav' : ''}}" style="{{uiStyle}};padding-top:{{statusHeight}}px;">
+  <view wx:if="{{!noNav}}" class="navigation" style="min-height:{{navHeight}}px;grid-template-columns:{{sideWidth}}px minmax(0,1fr) {{sideWidth}}px;">
+    <view><button wx:if="{{back}}" class="back" bindtap="back" aria-label="返回" hover-class="pressed"><image class="back-icon" src="/assets/icons/chevron-right.png"/></button></view>
+    <view class="title">{{title}}</view><view/>
+  </view>
+</view>

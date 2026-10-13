@@ -6,7 +6,8 @@
     "empty-state": "/components/empty-state/index",
     "timer-card": "/components/timer-card/index",
     "baby-switcher": "/components/baby-switcher/index",
-    "public-intro": "/components/public-intro/index"
+    "public-intro": "/components/public-intro/index",
+    "app-header": "/components/app-header/index"
   },
   "singlePage": {
     "navigationBarFit": "squeezed"

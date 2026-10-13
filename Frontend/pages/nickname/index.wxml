@@ -1,0 +1,16 @@
+<app-header title="{{first ? '完善昵称' : '修改昵称'}}" back="{{!first}}" ui-style="{{uiStyle}}"/>
+<view class="page brand-bg nickname-page {{large ? 'large' : ''}}" style="{{uiStyle}}">
+  <view class="nickname-hero"><image src="/assets/brand-approved.png"/><view class="kicker">{{first ? '很高兴，一起照护' : '你的家庭称呼'}}</view><view class="page-title">{{first ? '怎么称呼你？' : '让家人认出你'}}</view><view class="secondary">昵称会显示给家人，也会用于照护记录署名。</view></view>
+  <form bindsubmit="save">
+    <view class="card">
+      <label for="nickname"><view class="field-title">昵称 <text class="secondary">选填</text></view></label>
+      <input id="nickname" name="nickname" type="nickname" value="{{nickname}}" maxlength="64" placeholder="填写你希望家人看到的昵称" disabled="{{busy || !ready}}" bindfocus="focus" bindinput="input" bindnicknamereview="review" adjust-position="{{true}}" cursor-spacing="32"/>
+      <view class="input-meta secondary"><text>可选择微信昵称，也可自己填写</text><text>{{count}} / 32</text></view>
+      <view wx:if="{{error}}" class="error" aria-role="alert">{{error}}</view>
+      <view class="default-card"><view class="secondary">{{first ? '暂不填写时使用' : '当前昵称'}}</view><view class="title nickname-name">{{current}}</view><view class="secondary">同一账号在不同家庭使用同一个昵称。</view></view>
+    </view>
+    <view class="nickname-consent"><checkbox-group bindchange="agreement"><label class="consent-label"><checkbox value="nickname" checked="{{agreed}}" disabled="{{busy}}" color="#317c59"/><text>我同意收集、保存昵称，用于家庭协同展示</text></label></checkbox-group><button class="touch-target text-button privacy-link" bindtap="privacy">查看隐私政策 ›</button><view class="secondary">仅收集昵称，不收集头像。不填写也能继续使用。</view></view>
+    <button class="touch-target primary save-nickname" form-type="submit" disabled="{{busy || !ready}}" loading="{{busy}}">{{busy ? '正在核验并保存' : first ? '保存并继续' : '保存昵称'}}</button>
+    <button class="touch-target text-button skip-nickname" disabled="{{busy}}" bindtap="back">{{first ? '暂时跳过，使用默认昵称' : '取消，返回我的'}}</button>
+  </form>
+</view>

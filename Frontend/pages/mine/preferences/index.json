@@ -1,6 +1,7 @@
 {
   "navigationBarTitleText": "记录偏好",
   "usingComponents": {
-    "segmented": "/components/segmented/index"
+    "segmented": "/components/segmented/index",
+    "app-header": "/components/app-header/index"
   }
 }

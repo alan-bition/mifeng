@@ -35,7 +35,28 @@ export const LoginRequest = z
     agreed: z.literal(true),
   })
   .strict();
-export const UserResponse = z.object({ id: Id, nickname: z.string() });
+export const NicknameInput = z
+  .object({
+    nickname: z
+      .string()
+      .refine(
+        (v) => !/[\u0000-\u001f\u007f-\u009f]/u.test(v),
+        "昵称不能包含换行或控制字符",
+      )
+      .transform((v) => v.trim())
+      .refine(
+        (v) => Array.from(v).length >= 1 && Array.from(v).length <= 32,
+        "昵称需为1–32个字符",
+      ),
+    nicknameConsent: z.literal(true),
+  })
+  .strict();
+export const UserResponse = z.object({
+  id: Id,
+  nickname: z.string(),
+  nicknameCustomized: z.boolean().optional(),
+  capabilities: z.object({ nicknameEdit: z.boolean() }).optional(),
+});
 export const LoginResponse = z.object({
   isNewUser: z.boolean(),
   token: z.string(),
@@ -76,7 +97,15 @@ export const FamilyView = FamilyInput.extend({
   defaultBabyId: Id.optional(),
   babies: z.array(BabyView).default([]),
 }).strip();
+export const Capabilities = z.object({
+  recordDateRange: z.boolean(),
+  reminderDelete: z.boolean(),
+  recordSubmissionLookup: z.boolean().optional(),
+  monthlyStats: z.boolean().optional(),
+  stoolStats: z.boolean().optional(),
+});
 export const FamiliesResponse = z.object({
+  capabilities: Capabilities.optional(),
   canCreate: z.boolean(),
   families: z.array(FamilyView),
 });
@@ -170,7 +199,15 @@ export const RecordView = z.object({
   version: z.number(),
   summary: z.string(),
 });
+export const RecordSubmission = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("missing") }),
+  z.object({ status: z.literal("saved"), record: RecordView }),
+  z.object({ status: z.literal("deleted") }),
+]);
+export type RecordSubmissionDto = z.infer<typeof RecordSubmission>;
 export const RecordsQuery = z.object({
+  startDate: Day.optional(),
+  endDate: Day.optional(),
   date: Day.optional(),
   type: RecordType.optional(),
   babyId: Id.optional(),
@@ -228,7 +265,7 @@ export const CheckInput = z
 export const SubscribeInput = z.object({ subscribed: z.boolean() }).strict();
 export const StatsQuery = z.object({
   date: Day,
-  period: z.enum(["day", "week"]).default("day"),
+  period: z.enum(["day", "week", "month"]).default("day"),
   babyId: Id.optional(),
 });
 export const BabyQuery = z.object({ babyId: Id.optional() });
@@ -244,9 +281,24 @@ export const FormulaRecord = z.object({
   occurredAt: z.string(),
   amountMl: z.number().int().positive(),
 });
+export const StoolStats = z.object({
+  asOf: Day,
+  elapsedDays: z.number().int().nonnegative(),
+  totalCount: z.number().int().nonnegative(),
+  recordedDays: z.number().int().nonnegative(),
+  amounts: z.object({
+    large: z.number().int().nonnegative(),
+    normal: z.number().int().nonnegative(),
+    small: z.number().int().nonnegative(),
+    unspecified: z.number().int().nonnegative(),
+  }),
+  days: z.array(z.object({ date: Day, count: z.number().int().nonnegative() })),
+});
 export const StatsResponse = z.object({
+  stool: StoolStats.optional(),
   start: Day,
   end: Day,
+  asOf: Day.optional(),
   mode: Mode,
   baby: BabyView,
   days: z.array(StatDay),
@@ -322,7 +374,7 @@ export type PlanDto = z.infer<typeof PlanView>;
 export type StatsDto = z.infer<typeof StatsResponse>;
 export type InsightDto = z.infer<typeof InsightResponse>;
 export type Endpoint = {
-  method: "get" | "post" | "put" | "delete";
+  method: "get" | "post" | "put" | "delete" | "patch";
   path: string;
   body?: z.ZodTypeAny;
   query?: z.AnyZodObject;
@@ -338,6 +390,18 @@ export const endpoints = {
     public: true,
   },
   me: { method: "get", path: "/auth/me", response: UserResponse },
+  updateMe: {
+    method: "patch",
+    path: "/auth/me",
+    body: NicknameInput,
+    response: UserResponse,
+  },
+  updateMeWechat: {
+    method: "post",
+    path: "/auth/me",
+    body: NicknameInput,
+    response: UserResponse,
+  },
   logout: { method: "post", path: "/auth/logout", response: Ok },
   families: { method: "get", path: "/families", response: FamiliesResponse },
   createFamily: {
@@ -432,6 +496,12 @@ export const endpoints = {
     query: RecordsQuery,
     response: RecordsResponse,
   },
+  recordSubmission: {
+    method: "get",
+    path: "/families/:familyId/record-submissions/:intentId",
+    query: BabyQuery,
+    response: RecordSubmission,
+  },
   record: {
     method: "get",
     path: "/families/:familyId/records/:recordId",
@@ -501,6 +571,11 @@ export const endpoints = {
     path: "/families/:familyId/reminders/:itemId",
     body: PlanInput,
     response: PlanView,
+  },
+  deletePlan: {
+    method: "delete",
+    path: "/families/:familyId/reminders/:itemId",
+    response: Ok,
   },
   todos: {
     method: "get",

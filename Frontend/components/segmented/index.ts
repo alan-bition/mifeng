@@ -3,6 +3,7 @@ Component({
   properties: {
     options: { type: Array, value: [] },
     value: { type: String, value: "" },
+    compact: { type: Boolean, value: false },
   },
   methods: {
     choose(e: Event) {

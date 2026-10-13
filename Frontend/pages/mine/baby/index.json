@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "宝宝信息"
+  "navigationBarTitleText": "宝宝信息",
+  "usingComponents": {
+    "app-header": "/components/app-header/index"
+  }
 }

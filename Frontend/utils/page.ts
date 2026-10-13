@@ -1,3 +1,4 @@
+import { rememberCapabilities } from "../services/capabilities";
 import { state } from "../services/session";
 import { request, ApiError } from "../services/api";
 import type { Family } from "../typings/api";
@@ -9,6 +10,18 @@ let familyCache:
       result: { canCreate: boolean; families: Family[] };
     }
   | undefined;
+
+export function rememberFamilies(result: {
+  canCreate?: boolean;
+  families: Family[];
+}) {
+  familyCache = {
+    token: state.token,
+    expiresAt: Date.now() + FAMILY_CACHE_TTL,
+    result: { ...result, canCreate: result.canCreate ?? false },
+  };
+  rememberCapabilities(result);
+}
 
 export function invalidateFamilyCache() {
   familyCache = undefined;
@@ -44,6 +57,7 @@ export async function guard() {
         result: cached,
       };
     const result = cached;
+    rememberCapabilities(result);
     const f =
       result.families.find((v) => v.id === state.family?.id) ??
       result.families.find((v) => !v.archived);

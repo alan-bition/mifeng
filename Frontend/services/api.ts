@@ -1,5 +1,7 @@
 import { state } from "./session";
 import { API_BASE } from "./config";
+import { rememberCapabilities } from "./capabilities";
+import { invalidateData } from "./data-version";
 import { entry } from "./entry";
 export const BASE_URL = API_BASE;
 export class ApiError extends Error {
@@ -20,6 +22,7 @@ export function request<T>(
   if (entry.singlePage)
     return Promise.reject(new ApiError("STALE", "朋友圈仅展示公开介绍"));
   const epoch = state.epoch;
+  const token = state.token;
   return new Promise((resolve, reject) => {
     let task: WechatMiniprogram.RequestTask | undefined;
     task = wx.request({
@@ -29,11 +32,18 @@ export function request<T>(
       header: { Authorization: `Bearer ${state.token}` },
       timeout: 10000,
       success: (r) => {
-        if (entry.singlePage || epoch !== state.epoch) {
+        if (
+          entry.singlePage ||
+          epoch !== state.epoch ||
+          token !== state.token
+        ) {
           reject(new ApiError("STALE", "家庭已切换"));
           return;
         }
         if (r.statusCode >= 200 && r.statusCode < 300) {
+          if (path === "/families" && method === "GET")
+            rememberCapabilities(r.data as { families: unknown[] });
+          if (method !== "GET") invalidateData();
           resolve(r.data as T);
           return;
         }
@@ -60,7 +70,11 @@ export function request<T>(
         );
       },
       fail: (error) => {
-        if (entry.singlePage || epoch !== state.epoch) {
+        if (
+          entry.singlePage ||
+          epoch !== state.epoch ||
+          token !== state.token
+        ) {
           reject(new ApiError("STALE", "家庭已切换"));
           return;
         }
@@ -103,14 +117,28 @@ export function familyRequest<T>(
 ) {
   if (!state.family)
     return Promise.reject(new ApiError("FAM_CONTEXT", "请先选择照护家庭"));
+  let payload = data;
+  if (
+    data &&
+    typeof data === "object" &&
+    /^\/(records(?:\/[^/?]+)?|timers|items)$/.test(path.split("?")[0] ?? "") &&
+    (method === "POST" || method === "PUT")
+  ) {
+    const { babyId: _previous, ...fields } = data as Record<string, unknown>;
+    const supported = state.family.babies?.some((b) => b.id === state.baby?.id);
+    payload =
+      supported && state.baby?.id
+        ? { ...fields, babyId: state.baby.id }
+        : fields;
+  }
   const scopedPath =
-    state.baby && !path.includes("babyId=")
+    state.baby?.id && !path.includes("babyId=")
       ? `${path}${path.includes("?") ? "&" : "?"}babyId=${encodeURIComponent(state.baby.id)}`
       : path;
   return request<T>(
     `/families/${state.family.id}${scopedPath}`,
     method,
-    data,
+    payload,
   ).catch((e: unknown) => {
     if (e instanceof ApiError && e.code === "FAM_ACCESS") {
       state.select(null);

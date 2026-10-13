@@ -6,7 +6,8 @@
     "public-intro": "/components/public-intro/index",
     "record-timeline": "/components/record-timeline/index",
     "segmented": "/components/segmented/index",
-    "timer-card": "/components/timer-card/index"
+    "timer-card": "/components/timer-card/index",
+    "app-header": "/components/app-header/index"
   },
   "singlePage": {
     "navigationBarFit": "squeezed"
